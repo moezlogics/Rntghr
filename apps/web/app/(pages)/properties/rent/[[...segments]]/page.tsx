@@ -119,77 +119,83 @@ function findAreaSizeEntry(areaData: any, marla: number, purposes: string[]) {
   return null;
 }
 
+/** "10 Marla" / "1 Kanal" */
+const sizeLabel = (marla: number) => (marla >= 20 && marla % 20 === 0 ? `${marla / 20} Kanal` : `${marla} Marla`);
+
+/**
+ * The SEO words for a page, built from what it is (city / area / type / size):
+ *   Houses for Rent in Faisalabad · 10 Marla Houses for Rent in DHA Phase 5, Lahore
+ * `h1` is the visible heading; `title` adds the brand. Text saved in the
+ * dashboard (city / area SEO, type and size content) wins over these.
+ */
+function archiveWords(r: Awaited<ReturnType<typeof resolve>>) {
+  const cityName = r.cityData ? toTitleCase(r.cityData.name) : r.citySlug ? toTitleCase(r.citySlug) : '';
+  const areaName = r.areaData ? toTitleCase(r.areaData.name) : '';
+  const loc = areaName ? `${areaName}, ${cityName}` : cityName || 'Pakistan';
+  const size = r.marla ? `${sizeLabel(r.marla)} ` : '';
+  const what = r.propertyType
+    ? pluralType(r.propertyType)
+    : areaName ? 'Houses, Portions & Flats' : r.marla ? 'Houses & Portions' : 'Houses, Portions, Flats & Rooms';
+  const h1 = `${size}${what} for Rent in ${loc}`;
+  const lower = what.toLowerCase();
+  let description = r.propertyType
+    ? `${size}${lower} for rent in ${loc}: compare monthly rents by area and size, see real photos and call or WhatsApp owners and dealers directly on Rent Ghar.`
+    : loc === 'Pakistan'
+      ? 'Every rental in one place: houses, upper and lower portions, flats, rooms, hostels, shops and offices for rent across Pakistan. Contact owners and dealers directly.'
+      : `${size}${lower}, rooms, shops and offices for rent in ${loc}. Compare monthly rents by area and size and contact owners and dealers directly on Rent Ghar.`;
+  description = description.charAt(0).toUpperCase() + description.slice(1);
+  return { h1, title: `${h1} | Rent Ghar`, description: description.length > 160 ? `${description.slice(0, 157).replace(/\s+\S*$/, '')}…` : description, cityName, areaName };
+}
+
+function meta(title: string, description: string | undefined, canonical: string, image?: string): Metadata {
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical },
+    openGraph: { title, description, url: canonical, type: 'website', siteName: 'Rent Ghar', ...(image ? { images: [image] } : {}) },
+    twitter: { card: image ? 'summary_large_image' : 'summary', title, description },
+  };
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { segments = [] } = await params;
-  const { cityData, citySlug, areaData, propertyType, marla } = await resolve(segments);
-
-  const purpose  = 'Rent';
-  const cityName = cityData ? toTitleCase(cityData.name) : citySlug ? toTitleCase(citySlug) : '';
-  const typeName = propertyType ? pluralType(propertyType) : 'Houses, Flats & Rooms';
-  const areaName = areaData ? toTitleCase(areaData.name) : null;
-  const locationStr = areaName ? `${areaName}${cityName ? `, ${cityName}` : ''}` : cityName || 'Pakistan';
-  const marlaStr = marla ? ` - ${marla >= 20 ? `${marla / 20} Kanal` : `${marla} Marla`}` : '';
+  const r = await resolve(segments);
+  const { cityData, areaData, propertyType, marla } = r;
+  const w = archiveWords(r);
+  const image = cityData?.thumbnail || cityData?.image || undefined;
 
   if (areaData) {
-    // 🆕 area + marla size meta (highest priority)
+    const canonical = `/properties/rent/${canonicalPath(segments, areaData)}`;
+    // Area + size: the size content saved for this area.
     if (marla) {
-      const areaSizeEntry = findAreaSizeEntry(areaData, marla, ['rent', 'all']);
-      if (areaSizeEntry?.metaTitle?.trim()) {
-        return {
-          title: areaSizeEntry.metaTitle,
-          description: areaSizeEntry.metaDescription || undefined,
-          alternates: { canonical: `/properties/rent/${canonicalPath(segments, areaData)}` },
-        };
-      }
+      const e = findAreaSizeEntry(areaData, marla, ['rent', 'all']);
+      if (e?.metaTitle?.trim()) return meta(e.metaTitle.trim(), e.metaDescription?.trim() || w.description, canonical, image);
     }
-    return {
-      title: areaData.rentMetaTitle?.trim() || `${typeName} for ${purpose} in ${locationStr}${marlaStr} | Rent Ghar`,
-      description: areaData.rentMetaDescription?.trim() || `Find ${typeName.toLowerCase()} for ${purpose.toLowerCase()} in ${locationStr}. Compare monthly rents, see photos and contact owners and dealers directly on Rent Ghar.`,
-      alternates: { canonical: `/properties/rent/${canonicalPath(segments, areaData)}` },
-    };
+    // The area's own SEO is for the plain area page; area + type / size pages get their own words.
+    if (!propertyType && !marla && areaData.rentMetaTitle?.trim()) {
+      return meta(areaData.rentMetaTitle.trim(), areaData.rentMetaDescription?.trim() || w.description, canonical, image);
+    }
+    return meta(w.title, w.description, canonical, image);
   }
 
   if (cityData) {
+    const canonical = `/properties/rent/${segments.filter(s => !isSizeSegment(s)).join('/')}`;
     if (marla && propertyType) {
-      const sizeEntry = findSizeEntry(cityData, marla, ['rent', 'all']);
-      if (sizeEntry?.metaTitle?.trim()) {
-        return {
-          title: sizeEntry.metaTitle,
-          description: sizeEntry.metaDescription || undefined,
-          alternates: { canonical: `/properties/rent/${segments.filter(s => !isSizeSegment(s)).join('/')}` },
-        };
-      }
+      const e = findSizeEntry(cityData, marla, ['rent', 'all']);
+      if (e?.metaTitle?.trim()) return meta(e.metaTitle.trim(), e.metaDescription?.trim() || w.description, canonical, image);
+      return meta(w.title, w.description, canonical, image);
     }
-
-    const findTypeContent = (type: string) =>
-      cityData?.typeContents?.find(
-        (tc: any) => tc.propertyType.toLowerCase() === type.toLowerCase() &&
-          (tc.purpose === 'rent' || tc.purpose === 'all')
-      ) || null;
-
     if (propertyType) {
-      const tc = findTypeContent(propertyType);
-      return {
-        title: tc?.metaTitle?.trim() || `${typeName} for ${purpose} in ${cityName}${marlaStr} | Rent Ghar`,
-        description: tc?.metaDescription?.trim() || `${typeName} for rent in ${cityName}: compare monthly rents by area and size, see photos and call owners and dealers directly on Rent Ghar.`,
-        alternates: { canonical: `/properties/rent/${segments.filter(s => !isSizeSegment(s)).join('/')}` },
-      };
+      const tc = cityData?.typeContents?.find(
+        (t: any) => t.propertyType.toLowerCase() === propertyType.toLowerCase() && (t.purpose === 'rent' || t.purpose === 'all'),
+      );
+      return meta(tc?.metaTitle?.trim() || w.title, tc?.metaDescription?.trim() || w.description, canonical, image);
     }
-
-    return {
-      title: cityData.rentMetaTitle || `Houses, Portions, Flats & Rooms for Rent in ${cityName} | Rent Ghar`,
-      description: cityData.rentMetaDescription || `Find houses, upper and lower portions, flats, rooms and shops for rent in ${cityName}. Filter by area, size and monthly rent, and contact owners and dealers directly.`,
-      alternates: { canonical: `/properties/rent/${citySlug}` },
-    };
+    if (marla) return meta(w.title, w.description, canonical, image);
+    return meta(cityData.rentMetaTitle?.trim() || w.title, cityData.rentMetaDescription?.trim() || w.description, canonical, image);
   }
 
-  return {
-    title: propertyType ? `${typeName} for ${purpose} in Pakistan${marlaStr} | Rent Ghar` : `Houses, Portions, Flats & Rooms for Rent in Pakistan | Rent Ghar`,
-    description: propertyType
-      ? `${typeName} for rent across Pakistan — Lahore, Islamabad, Karachi, Rawalpindi and more. Compare monthly rents and contact owners directly on Rent Ghar.`
-      : `Every rental in one place: houses, upper and lower portions, flats, rooms, hostels, shops and offices for rent across Pakistan. Contact owners and dealers directly.`,
-    alternates: { canonical: `/properties/rent${segments.length ? `/${segments.join('/')}` : ''}` },
-  };
+  return meta(w.title, w.description, `/properties/rent${segments.length ? `/${segments.join('/')}` : ''}`);
 }
 
 export default async function RentPage({ params }: PageProps) {
@@ -233,11 +239,7 @@ export default async function RentPage({ params }: PageProps) {
   const typeName   = propertyType ? pluralType(propertyType) : null;
   const areaName   = areaData ? toTitleCase(areaData.name) : null;
   const pageUrl    = `${BASE_URL}/properties/rent${segments.length ? `/${segments.join('/')}` : ''}`;
-  const pageTitle  = [
-    typeName ?? 'Properties',
-    'for Rent',
-    areaName ? `in ${areaName}, ${cityName}` : cityName ? `in ${cityName}` : 'in Pakistan',
-  ].join(' ');
+  const pageTitle  = archiveWords({ cityData, citySlug, areaData, areaSlug, propertyType, marla }).h1;
 
   // Page one of the list, rendered with the HTML (see fetchInitialListings).
   const initial = await fetchInitialListings({

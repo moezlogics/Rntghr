@@ -76,6 +76,16 @@ pm2 restart rentghar-api rentghar-web
 
 Do **not** run the import again on a live site with real data: it refuses unless you add `--replace`, which overwrites the live listings and accounts with the file.
 
+## SEO text for cities, areas and types
+
+`scripts/db/seo-fill.js` writes the title, description and intro for every rental archive page into the database — city pages, city × type pages ("Houses for Rent in Faisalabad") and area pages ("… for Rent in DHA Phase 5, Lahore"). It only fills fields that are empty, so anything edited in the dashboard stays. Run it again after adding cities or areas.
+
+```bash
+node scripts/db/seo-fill.js --dry-run   # see what it would fill
+node scripts/db/seo-fill.js             # fill it
+pm2 restart rentghar-api rentghar-web
+```
+
 ## Checks
 
 ```bash

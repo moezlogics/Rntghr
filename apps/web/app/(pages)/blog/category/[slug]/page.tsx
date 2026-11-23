@@ -28,16 +28,21 @@ export async function generateMetadata(
 
     if (!category) return {};
 
+    const title = category.metaTitle?.trim() || `${category.name}: Renting Guides & Tips | Rent Ghar`;
+    const description =
+      category.metaDescription?.trim() ||
+      category.description?.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 160) ||
+      `${category.name} articles on Rent Ghar: guides and tips for renting houses, portions, flats and rooms in Pakistan.`;
+    const canonical = category.canonicalUrl || `/blog/category/${slug}`;
     return {
-      title: category.metaTitle || `${category.name}`,
-      description: category.metaDescription || category.description?.replace(/<[^>]*>/g, '').substring(0, 160),
-      alternates: {
-        canonical: category.canonicalUrl || undefined,
-      },
+      title: { absolute: title },
+      description,
+      alternates: { canonical },
+      openGraph: { title, description, url: canonical, type: 'website', siteName: 'Rent Ghar' },
     };
   } catch (error) {
     return {
-      title: 'Blog Category ',
+      title: { absolute: 'Renting Guides & Tips | Rent Ghar' },
     };
   }
 }
