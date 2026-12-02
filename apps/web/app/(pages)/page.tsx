@@ -17,14 +17,27 @@ import { transformBlogsToPosts } from "@/lib/utils/blog-utils";
 import { sortCitiesByPopularity } from "@/lib/pk";
 import { Metadata } from "next";
 import { SectionHeading } from "@/components/SectionHeading";
+import HomeSeoContent from "@/components/home/HomeSeoContent";
+import { stripBrand } from "@/lib/seo/page-seo";
+import { INDEX } from "@/lib/seo/robots";
 
-export const metadata: Metadata = {
-  title: "Rent Ghar | Houses, Portions, Flats & Rooms for Rent in Pakistan",
-  description: "Find houses, upper and lower portions, flats, rooms, hostels, shops and offices for rent in Lahore, Islamabad, Karachi and across Pakistan. Contact owners and dealers directly on Rent Ghar.",
-  alternates: {
-    canonical: "/",
-  },
-};
+/* Settings → General (default title / description) wins; the site name never goes in the title. */
+export async function generateMetadata(): Promise<Metadata> {
+  const s = await getSiteSettings();
+  const title = stripBrand(s.seoTitle || "") || "Houses, Portions, Flats & Rooms for Rent in Pakistan";
+  const description =
+    s.seoDescription ||
+    "Houses, upper and lower portions, flats, rooms, shops and offices for rent in Lahore, Islamabad, Karachi and across Pakistan. Call owners and dealers directly.";
+  const image = s.ogImageUrl || "/og-image.jpg";
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: "/" },
+    openGraph: { type: "website", title, description, url: "/", images: [{ url: image, width: 1200, height: 630, alt: title }] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+    robots: INDEX,
+  };
+}
 
 export default async function Home() {
   // Settings → General → Homepage sections.
@@ -171,6 +184,8 @@ export default async function Home() {
       */}
       {settings.homeShowBlog && <BlogSection initialPosts={processedBlogs} />}
       <AdZone page="home" at="after:blog" className="my-6" wrap="container mx-auto px-[var(--gutter)] sm:px-4" />
+      <HomeSeoContent cities={citiesData} />
+
       {settings.homeShowFaq && <FAQSection />}
       <AdZone page="home" at="after:faq" className="my-6" wrap="container mx-auto px-[var(--gutter)] sm:px-4" />
     </>

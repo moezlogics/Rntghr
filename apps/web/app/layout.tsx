@@ -12,6 +12,8 @@ import { SiteSettingsProvider } from "@/components/SiteSettingsProvider";
 import PushPrompt from "@/components/push/PushPrompt";
 import { getSiteSettings } from "@/lib/site-settings.server";
 import { isHex, themeStyle } from "@/lib/site-settings";
+import { verificationCodes } from "@/lib/verification";
+import { stripBrand } from "@/lib/seo/page-seo";
 
 // Rent Ghar's own type: Plus Jakarta Sans (served through the same
 // --font-geist-sans variable the stylesheet already reads).
@@ -37,7 +39,7 @@ const openSans = Open_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "
 const metadataBase: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://rentghar.pk'),
   title: {
-    default: "Rent Ghar | Houses, Flats & Rooms for Rent in Pakistan",
+    default: "Houses, Portions, Flats & Rooms for Rent in Pakistan",
     // Pages write their own full titles.
     template: "%s"
   },
@@ -56,7 +58,7 @@ const metadataBase: Metadata = {
     locale: 'en_PK',
     url: process.env.NEXT_PUBLIC_SITE_URL || 'https://rentghar.pk',
     siteName: 'Rent Ghar',
-    title: 'Rent Ghar | Houses, Flats & Rooms for Rent in Pakistan',
+    title: 'Houses, Portions, Flats & Rooms for Rent in Pakistan',
     description: "Rent Ghar is Pakistan's rental property portal. Find houses, upper and lower portions, flats, rooms, hostels, shops and offices for rent — and contact owners and dealers directly.",
     images: [
       {
@@ -69,14 +71,17 @@ const metadataBase: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Rent Ghar — Homes for Rent in Pakistan',
+    title: 'Homes for Rent in Pakistan — Houses, Portions, Flats & Rooms',
     description: 'Houses, portions, flats, rooms and shops for rent across Pakistan.',
     images: ['/og-image.jpg'],
   },
   robots: {
     index: true,
     follow: true,
+    googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
   },
+  applicationName: 'Rent Ghar',
+  category: 'real estate',
 };
 
 /*
@@ -89,9 +94,11 @@ const metadataBase: Metadata = {
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSiteSettings();
   const meta: Metadata = { ...metadataBase };
-  if (s.seoTitle) {
-    meta.title = { default: s.seoTitle, template: "%s" };
-    meta.openGraph = { ...meta.openGraph, title: s.seoTitle };
+  // The admin's default title, without the site name (titles never carry it).
+  const seoTitle = stripBrand(s.seoTitle || '');
+  if (seoTitle) {
+    meta.title = { default: seoTitle, template: "%s" };
+    meta.openGraph = { ...meta.openGraph, title: seoTitle };
   }
   if (s.seoDescription) {
     meta.description = s.seoDescription;
@@ -107,7 +114,15 @@ export async function generateMetadata(): Promise<Metadata> {
     meta.creator = s.siteName;
     meta.publisher = s.siteName;
   }
-  if (s.googleVerification) meta.verification = { google: s.googleVerification };
+  // Search Console / Bing codes, cleaned of whatever was pasted around them (lib/verification.ts).
+  const google = verificationCodes(s.googleVerification);
+  const bing = verificationCodes(s.bingVerification);
+  if (google.length || bing.length) {
+    meta.verification = {
+      ...(google.length ? { google: google.length === 1 ? google[0] : google } : {}),
+      ...(bing.length ? { other: { 'msvalidate.01': bing } } : {}),
+    };
+  }
   /*
    * The favicon from Settings → Appearance, and only that one: the built-in
    * favicon.ico now lives in public/ (still served at /favicon.ico) instead

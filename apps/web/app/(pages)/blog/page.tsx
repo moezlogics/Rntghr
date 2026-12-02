@@ -3,7 +3,7 @@ import BlogGrid from '@/components/BlogGrid';  // ← BlogSection ki jagah BlogG
 //import Footer from '@/components/Footer';
 
 export const metadata = {
-  title: "Pakistan Real Estate Blog | Property News, Trends & Tips",
+  title: "Renting in Pakistan — Guides, Area Reviews & Tenant Tips",
   description: "Explore the latest Pakistan property market news, real estate trends, investment tips, and city-wise insights for Lahore, Karachi, Islamabad & more.",
   alternates: { canonical: "/blog" },
 };

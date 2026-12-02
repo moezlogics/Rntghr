@@ -13,6 +13,11 @@ const STATIC_PAGES = [
   { url: '/find-property-for-me',                  priority: '0.7', changefreq: 'monthly' },
   { url: '/privacy-policy',                        priority: '0.3', changefreq: 'yearly'  },
   { url: '/terms',                                 priority: '0.3', changefreq: 'yearly'  },
+  { url: '/cookie-policy',                         priority: '0.3', changefreq: 'yearly'  },
+  { url: '/listing-policy',                        priority: '0.3', changefreq: 'yearly'  },
+  { url: '/refund-policy',                         priority: '0.3', changefreq: 'yearly'  },
+  { url: '/disclaimer',                            priority: '0.3', changefreq: 'yearly'  },
+  { url: '/safety-tips',                           priority: '0.5', changefreq: 'monthly' },
   { url: '/properties/rent',                       priority: '0.9', changefreq: 'daily'   },
   { url: '/packages',                              priority: '0.6', changefreq: 'weekly'  },
   // Every rental type's nationwide page.

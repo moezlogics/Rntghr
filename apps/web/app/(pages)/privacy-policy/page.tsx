@@ -11,7 +11,7 @@ import { getSiteName } from "@/lib/site-settings.server";
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteName();
   return pageMetadata('privacy-policy', {
-    title: `Privacy Policy — ${site}`,
+    title: 'Privacy Policy — How Tenant and Landlord Data Is Used',
     description: `How ${site} collects, uses and protects your information when you browse listings, create an account or post a property.`,
     path: '/privacy-policy',
   });

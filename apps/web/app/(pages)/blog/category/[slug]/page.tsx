@@ -28,7 +28,7 @@ export async function generateMetadata(
 
     if (!category) return {};
 
-    const title = category.metaTitle?.trim() || `${category.name}: Renting Guides & Tips | Rent Ghar`;
+    const title = category.metaTitle?.trim() || `${category.name} — Renting Guides & Tips`;
     const description =
       category.metaDescription?.trim() ||
       category.description?.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 160) ||
@@ -42,7 +42,7 @@ export async function generateMetadata(
     };
   } catch (error) {
     return {
-      title: { absolute: 'Renting Guides & Tips | Rent Ghar' },
+      title: { absolute: 'Renting Guides & Tips' },
     };
   }
 }

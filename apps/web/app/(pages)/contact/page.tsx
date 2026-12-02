@@ -11,7 +11,7 @@ import { getSiteName } from "@/lib/site-settings.server";
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteName();
   return pageMetadata('contact', {
-    title: `Contact ${site} — Phone, WhatsApp & Email`,
+    title: 'Contact Us — Help With Listings, Rentals and Dealer Plans',
     description: `Get in touch with ${site} by phone, WhatsApp or email — for listing help, packages for agents, advertising or to report a problem.`,
     path: '/contact',
   });

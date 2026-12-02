@@ -1,5 +1,6 @@
  import PropertiesListing from '@/components/PropertiesListing';
 import { CityAgenciesBox, CityExtras } from '@/components/archive/ArchiveBoxes';
+import CityRentFaq, { cityRentFaq } from '@/components/archive/CityRentFaq';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
@@ -7,6 +8,8 @@ import { serverApi, fetchInitialListings, isNotFoundError } from '@/lib/server-a
 import { toTitleCase } from '@/lib/utils';
 import { KNOWN_TYPES, typeTitle } from '@/lib/search';
 import { buildCollectionPageSchema } from '@/lib/schema/listing-schema';
+import { INDEX, ogImage } from '@/lib/seo/robots';
+import { stripBrand } from '@/lib/seo/page-seo';
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://rentghar.pk';
 
@@ -125,7 +128,7 @@ const sizeLabel = (marla: number) => (marla >= 20 && marla % 20 === 0 ? `${marla
 /**
  * The SEO words for a page, built from what it is (city / area / type / size):
  *   Houses for Rent in Faisalabad · 10 Marla Houses for Rent in DHA Phase 5, Lahore
- * `h1` is the visible heading; `title` adds the brand. Text saved in the
+ * `h1` is the visible heading and the title (never with the site name). Text saved in the
  * dashboard (city / area SEO, type and size content) wins over these.
  */
 function archiveWords(r: Awaited<ReturnType<typeof resolve>>) {
@@ -139,21 +142,27 @@ function archiveWords(r: Awaited<ReturnType<typeof resolve>>) {
   const h1 = `${size}${what} for Rent in ${loc}`;
   const lower = what.toLowerCase();
   let description = r.propertyType
-    ? `${size}${lower} for rent in ${loc}: compare monthly rents by area and size, see real photos and call or WhatsApp owners and dealers directly on Rent Ghar.`
+    ? `${size}${lower} for rent in ${loc}: compare monthly rents by area and size, see real photos and call or WhatsApp the owner or dealer directly.`
     : loc === 'Pakistan'
       ? 'Every rental in one place: houses, upper and lower portions, flats, rooms, hostels, shops and offices for rent across Pakistan. Contact owners and dealers directly.'
-      : `${size}${lower}, rooms, shops and offices for rent in ${loc}. Compare monthly rents by area and size and contact owners and dealers directly on Rent Ghar.`;
+      : `${size}${lower}, rooms, shops and offices for rent in ${loc}. Compare monthly rents by area and size, see photos and contact owners directly.`;
   description = description.charAt(0).toUpperCase() + description.slice(1);
-  return { h1, title: `${h1} | Rent Ghar`, description: description.length > 160 ? `${description.slice(0, 157).replace(/\s+\S*$/, '')}…` : description, cityName, areaName };
+  return { h1, title: h1, description: description.length > 160 ? `${description.slice(0, 157).replace(/\s+\S*$/, '')}…` : description, cityName, areaName };
 }
 
-function meta(title: string, description: string | undefined, canonical: string, image?: string): Metadata {
+function meta(rawTitle: string, rawDescription: string | undefined, canonical: string, image?: string): Metadata {
+  // Saved descriptions can run long; search results show about 160 characters.
+  const description = rawDescription && rawDescription.length > 160 ? `${rawDescription.slice(0, 157).replace(/[\s,;:—-]+\S*$/, '')}…` : rawDescription;
+  // Titles saved in the dashboard may still end in "| Rent Ghar": the site name never goes in a title.
+  const title = stripBrand(rawTitle);
+  const picture = image || ogImage(title, 'Monthly rent, photos and the owner\'s number');
   return {
     title: { absolute: title },
     description,
     alternates: { canonical },
-    openGraph: { title, description, url: canonical, type: 'website', siteName: 'Rent Ghar', ...(image ? { images: [image] } : {}) },
-    twitter: { card: image ? 'summary_large_image' : 'summary', title, description },
+    openGraph: { title, description, url: canonical, type: 'website', siteName: 'Rent Ghar', locale: 'en_PK', images: [picture] },
+    twitter: { card: 'summary_large_image', title, description, images: [picture] },
+    robots: INDEX,
   };
 }
 
@@ -294,7 +303,12 @@ export default async function RentPage({ params }: PageProps) {
               <CityAgenciesBox cityId={cityData?._id} cityName={toTitleCase(cityData.name)} />
             </>
           ) : undefined}
-          extras={cityData && !(areaData && areaSlug) ? <CityExtras citySlug={citySlug} cityId={cityData?._id} cityName={toTitleCase(cityData.name)} /> : undefined}
+          extras={cityData && !(areaData && areaSlug) ? (
+            <>
+              <CityExtras citySlug={citySlug} cityId={cityData?._id} cityName={toTitleCase(cityData.name)} />
+              {!propertyType && !marla && <CityRentFaq city={cityName} faq={cityRentFaq(cityName, initial.properties)} />}
+            </>
+          ) : undefined}
           heading={pageTitle}
         />
       </Suspense>

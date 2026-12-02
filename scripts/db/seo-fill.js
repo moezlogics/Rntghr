@@ -129,7 +129,7 @@ function cityText(city, areas) {
   const c = title(city.name);
   const where = areas.length ? ` in areas such as ${listOf(areas.slice(0, 5))}` : '';
   return {
-    rentMetaTitle: `Houses, Portions, Flats & Rooms for Rent in ${c} | ${BRAND}`,
+    rentMetaTitle: `Houses, Portions, Flats & Rooms for Rent in ${c}`,
     rentMetaDescription: clip(`Houses, upper and lower portions, flats, rooms, shops and offices for rent in ${c}. Compare monthly rents by area and size and contact owners directly on ${BRAND}.`),
     rentContent:
       `<p>Looking for a place to rent in ${c}? ${BRAND} lists houses, upper and lower portions, flats, rooms, hostels, shops and offices for rent across the city${where}.</p>` +
@@ -142,7 +142,7 @@ function cityTypeText(city, slug, areas) {
   const c = title(city.name);
   const where = areas.length ? ` Popular areas for ${t.plural.toLowerCase()} include ${listOf(areas.slice(0, 5))}.` : '';
   return {
-    metaTitle: `${t.plural} for Rent in ${c} | ${BRAND}`,
+    metaTitle: `${t.plural} for Rent in ${c}`,
     metaDescription: clip(`${t.plural} for rent in ${c}: compare monthly rents by area and size, see real photos and call or WhatsApp owners and dealers directly on ${BRAND}.`),
     content:
       `<p>Find ${t.plural.toLowerCase()} for rent in ${c} on ${BRAND} — ${t.what}. They suit ${t.who}.${where}</p>` +
@@ -155,7 +155,7 @@ function areaText(area, city) {
   const c = title(city.name);
   const loc = `${a}, ${c}`;
   return {
-    rentMetaTitle: `Houses, Portions & Flats for Rent in ${loc} | ${BRAND}`,
+    rentMetaTitle: `Houses, Portions & Flats for Rent in ${loc}`,
     rentMetaDescription: clip(`Houses, upper and lower portions, flats and rooms for rent in ${loc}. See monthly rents and photos, and contact owners and dealers directly on ${BRAND}.`),
     rentContent:
       `<p>Browse houses, upper and lower portions, flats and rooms for rent in ${loc}. Every listing on ${BRAND} shows the monthly rent, size and real photos.</p>` +

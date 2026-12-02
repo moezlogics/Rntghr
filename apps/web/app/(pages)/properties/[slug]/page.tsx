@@ -5,6 +5,7 @@ import { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { toTitleCase } from '@/lib/utils';
 import { buildPropertySchema, buildBreadcrumbSchema } from '@/lib/schema/listing-schema';
+import { INDEX, ogImage } from '@/lib/seo/robots';
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://rentghar.pk';
 
@@ -37,20 +38,59 @@ async function getProperty(slug: string) {
   }
 }
 
+const pkr = (n: number) => `Rs ${Math.round(n).toLocaleString('en-PK')}`;
+const clipWords = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/[\s,;:—-]+\S*$/, '')}…`);
+const TYPE_WORD: Record<string, string> = {
+  house: 'house', 'upper-portion': 'upper portion', 'lower-portion': 'lower portion', flat: 'flat', apartment: 'apartment',
+  room: 'room', hostel: 'hostel', shop: 'shop', office: 'office', warehouse: 'warehouse', commercial: 'commercial space',
+};
+
+/**
+ * Title and snippet for one listing, from its facts — never with the site
+ * name. "5 Marla House for Rent in Johar Town, Lahore — Rs 65,000/month",
+ * shortened step by step to ~60 characters; the snippet leads with beds,
+ * size, place and rent, then the owner's own words while they fit.
+ */
+function listingSeo(p: any): { title: string; description: string } {
+  const area = typeof p.area === 'object' ? p.area?.name : '';
+  const city = (typeof p.area === 'object' ? p.area?.city?.name : '') || p.city || '';
+  const name = String(p.title || '').trim();
+  const inName = (x?: string) => !!x && name.toLowerCase().includes(String(x).toLowerCase());
+  const place = [area && !inName(area) ? toTitleCase(area) : '', city && !inName(city) ? toTitleCase(city) : ''].filter(Boolean).join(', ');
+  const price = Number(p.price) > 0 ? Number(p.price) : 0;
+  const base = `${name}${/\brent\b/i.test(name) ? '' : ' for Rent'}`;
+  const title =
+    [
+      price && place && `${base} in ${place} — ${pkr(price)}/month`,
+      price && `${base} — ${pkr(price)}/month`,
+      price && `${base} — ${pkr(price)}`,
+      place && `${base} in ${place}`,
+      base,
+    ].find((t) => t && t.length <= 62) || clipWords(base, 62);
+
+  const kind = TYPE_WORD[String(p.propertyType || '').toLowerCase()] || 'property';
+  const size = p.marla ? `${p.marla >= 20 && p.marla % 20 === 0 ? `${p.marla / 20} kanal` : `${p.marla} marla`} ` : '';
+  const beds = Number(p.bedrooms) > 0 && !/shop|office|warehouse|commercial/.test(kind) ? `${p.bedrooms}-bed ` : '';
+  const where = [area ? toTitleCase(area) : '', city ? toTitleCase(city) : ''].filter(Boolean).join(', ');
+  const lead = `${size}${beds}${kind} for rent${where ? ` in ${where}` : ''}${price ? ` at ${pkr(price)} a month` : ''}.`;
+  const facts = lead.charAt(0).toUpperCase() + lead.slice(1);
+  const own = String(p.description ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const tail = 'See photos and call or WhatsApp the owner directly.';
+  let description = `${facts} ${tail}`;
+  if (own && `${facts} ${own}`.length > description.length) description = clipWords(`${facts} ${own}`, 158);
+  return { title, description: clipWords(description, 158) };
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const property = await getProperty(slug);
 
-  const rent = Number(property.price) > 0 ? ` — Rs ${Number(property.price).toLocaleString('en-PK')}/month` : '';
-  const title = `${property.title}${/\brent\b/i.test(String(property.title)) ? '' : ' for Rent'}${rent} | Rent Ghar`;
-  // Plain text for the snippet: descriptions can carry HTML and line breaks.
-  const description =
-    String(property.description ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) ||
-    `${property.title} for rent${rent}. See photos and details, and call or WhatsApp the owner directly on Rent Ghar.`;
-  const imageUrl = property.mainPhotoUrl || '/og-image.jpg';
+  const { title, description } = listingSeo(property);
+  const imageUrl = property.mainPhotoUrl || ogImage(title, 'Photos, monthly rent and the owner\'s number');
 
   return {
-    title,
+    title: { absolute: title },
+    robots: INDEX,
     description,
     openGraph: {
       title,

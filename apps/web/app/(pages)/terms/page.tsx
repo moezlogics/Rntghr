@@ -11,7 +11,7 @@ import { getSiteName } from "@/lib/site-settings.server";
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteName();
   return pageMetadata('terms', {
-    title: `Terms of Service — ${site}`,
+    title: 'Terms of Service — Rules for Listing and Renting',
     description: `The terms for using ${site} — posting listings, packages for agents, and buying, selling or renting through the site.`,
     path: '/terms',
   });

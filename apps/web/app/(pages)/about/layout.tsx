@@ -13,7 +13,7 @@ import { getSiteName } from "@/lib/site-settings.server";
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteName();
   return pageMetadata("about", {
-    title: `About ${site} — Pakistan's Rental Property Portal`,
+    title: 'About Us — A Rentals-Only Property Portal for Pakistan',
     description:
       "Who we are: a Pakistani portal for rentals only, where tenants find houses, portions, flats, rooms and shops for rent and landlords and dealers fill them faster.",
     path: "/about",

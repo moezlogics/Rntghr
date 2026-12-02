@@ -21,9 +21,9 @@ import { pageMetadata } from "@/lib/seo/page-seo";
  */
 export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata("properties", {
-    title: "Houses, Portions, Flats & Rooms for Rent in Pakistan | Rent Ghar",
+    title: "Houses, Portions, Flats & Rooms for Rent in Pakistan",
     description:
-      "Browse houses, upper and lower portions, flats, rooms, hostels, shops and offices for rent across Pakistan. Filter by city, area, size and monthly rent, and contact the owner or dealer directly.",
+      "Houses, upper and lower portions, flats, rooms, shops and offices for rent across Pakistan. Filter by city, area, size and rent, then call the owner directly.",
     path: "/properties",
     keywords: [
       "house for rent in pakistan",

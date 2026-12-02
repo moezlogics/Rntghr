@@ -14,7 +14,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://rentghar.pk';
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteName();
   return {
-    title: `Find a Rental for Me — Tell Us What You Need | ${site}`,
+    title: 'Find a Rental for Me — Tell Us What You Need',
     description:
       'Tell us the area, monthly budget and size you want — house, portion, flat, room or shop for rent — and our team will find matching rentals and call you. Free.',
     alternates: { canonical: `${BASE_URL}/find-property-for-me` },

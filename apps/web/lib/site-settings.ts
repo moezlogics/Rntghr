@@ -62,6 +62,8 @@ export interface SiteSettings extends AdSettings, NotifySettings {
   ogImageUrl: string;
   gaMeasurementId: string;
   googleVerification: string;
+  /** Bing Webmaster Tools code (msvalidate.01). */
+  bingVerification: string;
   announcementEnabled: boolean;
   announcementText: string;
   announcementLink: string;
@@ -136,6 +138,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   ogImageUrl: '',
   gaMeasurementId: '',
   googleVerification: '',
+  bingVerification: '',
   announcementEnabled: false,
   announcementText: '',
   announcementLink: '',
@@ -157,7 +160,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 
 /** Social links the footer shows until the admin enters their own. */
 export const DEFAULT_SOCIALS: [string, string][] = [];
-export const DEFAULT_SEO_TITLE = 'Rent Ghar | Houses, Flats & Rooms for Rent in Pakistan';
+export const DEFAULT_SEO_TITLE = 'Houses, Portions, Flats & Rooms for Rent in Pakistan';
 export const DEFAULT_SEO_DESCRIPTION =
   'Rent Ghar is Pakistan’s rental property portal: find houses, upper and lower portions, flats, rooms, shops and offices for rent, and contact owners and dealers directly.';
 export const DEFAULT_TAGLINE = 'Rentals only — for tenants, landlords and dealers across Pakistan.';

@@ -5,6 +5,7 @@ import { Package } from '@rent-ghar/db/schemas/package.schema';
 import { Page } from '@rent-ghar/db/schemas/page.schema';
 import { RevalidateService } from '../revalidate/revalidate.service';
 import { PLAN_BENEFITS, STATIC_PAGES } from './setup-content';
+import { cityRentHtml } from './city-content';
 
 /*
  * One-time data changes that ship with a release and run by themselves after
@@ -77,6 +78,102 @@ export class SetupService implements OnApplicationBootstrap {
     await this.job('static-pages-v1', () => this.staticPages());
     await this.job('plans-v3', () => this.plansV3());
     await this.job('plans-v4-profile', () => this.plansProfile());
+    await this.job('static-pages-v2', () => this.staticPagesV2());
+    await this.job('seo-titles-v1', () => this.brandFreeTitles());
+    await this.job('city-content-v1', () => this.cityContent());
+  }
+
+  /**
+   * static-pages-v2 — the site's own pages: About, Contact, Privacy, Terms,
+   * Cookie Policy, Disclaimer, Listing Policy, Refund Policy and Safety Tips.
+   * Missing pages are created; pages nobody has edited since they were
+   * created (updatedAt equals createdAt) get the new wording.
+   */
+  private async staticPagesV2() {
+    const created: string[] = [];
+    const refreshed: string[] = [];
+    for (const page of STATIC_PAGES) {
+      const existing: any = await this.pages.findOne({ slug: page.slug }).lean().exec();
+      if (!existing) {
+        await this.pages.create({ ...page, status: 'PUBLISHED' });
+        created.push(page.slug);
+        continue;
+      }
+      const untouched = existing.createdAt && existing.updatedAt && Math.abs(new Date(existing.updatedAt).getTime() - new Date(existing.createdAt).getTime()) < 5_000;
+      if (untouched) {
+        const now = new Date();
+        // Straight to the collection, so createdAt and updatedAt stay equal ("never edited").
+        await this.pages.collection.updateOne({ _id: existing._id }, { $set: { ...page, status: 'PUBLISHED', createdAt: now, updatedAt: now } });
+        refreshed.push(page.slug);
+      }
+    }
+    const slugs = [...created, ...refreshed];
+    void this.revalidate.revalidate({ tags: ['pages', ...slugs.map((s) => `page:slug:${s}`)], paths: slugs.map((s) => `/${s}`) });
+    return { created, refreshed };
+  }
+
+  /**
+   * seo-titles-v1 — meta titles saved on cities and areas (city, type and size
+   * pages) lose a trailing "| Rent Ghar": the site name never goes in a title.
+   */
+  private async brandFreeTitles() {
+    const strip = (t: unknown) => (typeof t === 'string' ? t.replace(/\s*[|—–-]\s*Rent\s?Ghar(\.pk)?\s*$/i, '').trim() : t);
+    const fix = (doc: any) => {
+      const set: Record<string, unknown> = {};
+      for (const k of ['metaTitle', 'rentMetaTitle', 'saleMetaTitle']) {
+        if (typeof doc[k] === 'string' && strip(doc[k]) !== doc[k]) set[k] = strip(doc[k]);
+      }
+      for (const list of ['typeContents', 'sizeContents']) {
+        if (!Array.isArray(doc[list])) continue;
+        const next = doc[list].map((e: any) => (e && typeof e.metaTitle === 'string' ? { ...e, metaTitle: strip(e.metaTitle) } : e));
+        if (JSON.stringify(next) !== JSON.stringify(doc[list])) set[list] = next;
+      }
+      return set;
+    };
+    const counts: Record<string, number> = {};
+    for (const name of ['cities', 'areas']) {
+      const col = this.connection.collection(name);
+      let n = 0;
+      for await (const doc of col.find({}, { projection: { metaTitle: 1, rentMetaTitle: 1, saleMetaTitle: 1, typeContents: 1, sizeContents: 1 } })) {
+        const set = fix(doc);
+        if (Object.keys(set).length) {
+          await col.updateOne({ _id: doc._id }, { $set: set });
+          n++;
+        }
+      }
+      counts[name] = n;
+    }
+    void this.revalidate.revalidate({ tags: ['cities', 'areas'], paths: ['/properties/rent'] });
+    return counts;
+  }
+
+  /**
+   * city-content-v1 — the hand-written text under each city's rentals
+   * (city-content.ts), where the city has none or still has the first,
+   * generic wording. Text an admin wrote is kept.
+   */
+  private async cityContent() {
+    const slug = (s: string) => String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const generic = (html: string) => {
+      const text = String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      return !text || /^(Explore verified rental properties across|Looking for a place to rent in)\b/i.test(text);
+    };
+    const cities = this.connection.collection('cities');
+    const areas = this.connection.collection('areas');
+    const all = await cities.find({}, { projection: { name: 1, rentContent: 1 } }).toArray();
+    const names = new Map(all.map((c: any) => [slug(c.name), c.name as string]));
+    const filled: string[] = [];
+    for (const c of all as any[]) {
+      if (!generic(c.rentContent)) continue;
+      const rows = await areas.find({ city: { $in: [c._id, String(c._id)] } }, { projection: { areaSlug: 1, mergedIntoSlug: 1 } }).toArray();
+      const areaSlugs = new Set(rows.filter((r: any) => r.areaSlug && !r.mergedIntoSlug).map((r: any) => String(r.areaSlug)));
+      const html = cityRentHtml(c.name, slug(c.name), areaSlugs, names);
+      if (!html) continue;
+      await cities.updateOne({ _id: c._id }, { $set: { rentContent: html, updatedAt: new Date() } });
+      filled.push(c.name);
+    }
+    void this.revalidate.revalidate({ tags: ['cities'], paths: filled.map((n) => `/properties/rent/${slug(n)}`) });
+    return { filled };
   }
 
   /** The profile page as a plan benefit: on for the paid plans, off for Free — only where nobody has set it yet. */

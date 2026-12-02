@@ -13,7 +13,7 @@ export default async function ListingDetailPage({ params }: PageProps) {
 export async function generateMetadata({ params }: PageProps) {
   const { id } = await params;
   return {
-    title: `Property Details - ${id}`,
+    title: 'Rental details',
     description: 'View property details',
     alternates: {
       canonical: `/listing-detail/${id}`,
