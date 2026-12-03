@@ -199,14 +199,15 @@ export default function PropertiesListing({
     const t     = opts.typeOverride !== undefined ? opts.typeOverride : type;
     const marla = opts.marlaOverride !== undefined ? opts.marlaOverride : selectedMarla;
 
-    const tSlug     = t && t !== 'all' ? `/${t.toLowerCase()}` : '';
+    // The type is a filter on the page, not part of its address.
+    const tQuery    = t && t !== 'all' ? `?type=${t.toLowerCase()}` : '';
     const marlaSlug = marla ? `/${marla}marla` : '';
     const areaPath  = aSlug ? `/${aSlug}` : '';
 
     if (!cs) {
-      return `/properties/${pp}${tSlug}${marlaSlug}`;
+      return `/properties/${pp}${marlaSlug}${tQuery}`;
     }
-    return `/properties/${pp}/${cs}${areaPath}${tSlug}${marlaSlug}`;
+    return `/properties/${pp}/${cs}${areaPath}${marlaSlug}${tQuery}`;
   };
 
   const handleMarlaClick = (marla: number) => {
@@ -216,8 +217,8 @@ export default function PropertiesListing({
     if (newMarla === 20) {
       const pp    = 'rent';
       const cs    = matchedCity ? `/${cityToSlug(matchedCity)}` : '';
-      const tSlug = type && type !== 'all' ? `/${type.toLowerCase()}` : '';
-      router.push(`/properties/${pp}${cs}${tSlug}/1kanal`);
+      const tQuery = type && type !== 'all' ? `?type=${type.toLowerCase()}` : '';
+      router.push(`/properties/${pp}${cs}/1kanal${tQuery}`);
     } else if (useCleanUrls) {
       router.push(buildCleanUrl({ marlaOverride: newMarla }));
     } else {
@@ -363,7 +364,7 @@ export default function PropertiesListing({
    * one request; anything the visitor changes afterwards fetches as normal.
    */
   const serverKey = useRef<string | null>(
-    restored ? fetchKey : initialProperties?.length && !searchTerm && !searchParams.get('areaId') && !filterKey.replace(/\|/g, '') ? fetchKey : null,
+    restored ? fetchKey : initialProperties?.length && !searchTerm && !searchParams.get('areaId') && !searchParams.get('type') && !filterKey.replace(/\|/g, '') ? fetchKey : null,
   );
 
   useEffect(() => {
@@ -509,7 +510,9 @@ export default function PropertiesListing({
   useEffect(() => {
     if (lastRouteKey.current === routeKey) return;
     lastRouteKey.current = routeKey;
-    setCity(initialCity); setType(initialType);
+    setCity(initialCity);
+    // Types are filters (?type=) on the city / area page; an old type URL is redirected there.
+    setType(initialType !== 'all' ? initialType : (searchParams.get('type')?.toLowerCase() || 'all'));
     if (!restoring()) setCurrentPage(1);
     setIsLocationPanelOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -531,10 +534,10 @@ export default function PropertiesListing({
       params.delete('city'); params.delete('type'); params.delete('purpose');
       const pp     = 'rent';
       const cSlug  = newCity ? cityToSlug(newCity) : '';
-      const tSlug  = newType && newType !== 'all' ? `/${newType.toLowerCase()}` : '';
+      if (newType && newType !== 'all') params.set('type', newType.toLowerCase());
       const suffix = params.toString() ? `?${params.toString()}` : '';
       router.push(cSlug
-        ? `/properties/${pp}/${cSlug}${tSlug}${suffix}`
+        ? `/properties/${pp}/${cSlug}${suffix}`
         : `/properties/${pp}${suffix}`);
     } else {
       params.delete('purpose');
@@ -567,10 +570,10 @@ export default function PropertiesListing({
     if (useCleanUrls && matchedCity) {
       const pp        = 'rent';
       const cSlug     = cityToSlug(matchedCity);
-      const tSlug     = type && type !== 'all' ? `/${type.toLowerCase()}` : '';
+      const tQuery    = type && type !== 'all' ? `?type=${type.toLowerCase()}` : '';
       const marlaSlug = selectedMarla ? `/${selectedMarla}marla` : '';
-      if (isUnselecting) { router.push(`/properties/${pp}/${cSlug}${tSlug}${marlaSlug}`); return; }
-      if (area.slug)     { router.push(`/properties/${pp}/${cSlug}/${area.slug}${tSlug}${marlaSlug}`); return; }
+      if (isUnselecting) { router.push(`/properties/${pp}/${cSlug}${marlaSlug}${tQuery}`); return; }
+      if (area.slug)     { router.push(`/properties/${pp}/${cSlug}/${area.slug}${marlaSlug}${tQuery}`); return; }
     }
     if (isUnselecting) params.delete('areaId'); else params.set('areaId', area.id);
     const qs = params.toString();
@@ -606,11 +609,11 @@ export default function PropertiesListing({
             <div className="border rounded-lg p-6">
               <h2 className="text-xl font-semibold mb-4">Property Types</h2>
               <ul className="space-y-2">
-                <li><a href="/properties/rent/house" className="text-primary hover:underline">Houses for Rent</a></li>
-                <li><a href="/properties/rent/upper-portion" className="text-primary hover:underline">Upper Portions for Rent</a></li>
-                <li><a href="/properties/rent/apartment" className="text-primary hover:underline">Apartments for Rent</a></li>
-                <li><a href="/properties/rent/room" className="text-primary hover:underline">Rooms for Rent</a></li>
-                <li><a href="/properties/rent/commercial" className="text-primary hover:underline">Commercial Properties</a></li>
+                <li><a href="/properties/rent?type=house" className="text-primary hover:underline">Houses for Rent</a></li>
+                <li><a href="/properties/rent?type=upper-portion" className="text-primary hover:underline">Upper Portions for Rent</a></li>
+                <li><a href="/properties/rent?type=apartment" className="text-primary hover:underline">Apartments for Rent</a></li>
+                <li><a href="/properties/rent?type=room" className="text-primary hover:underline">Rooms for Rent</a></li>
+                <li><a href="/properties/rent?type=commercial" className="text-primary hover:underline">Commercial Properties</a></li>
               </ul>
             </div>
             <div className="border rounded-lg p-6">
@@ -692,7 +695,7 @@ export default function PropertiesListing({
 
               <h1 className="text-[18px] font-bold leading-tight tracking-tight text-slate-900 sm:text-[24px]">
                 {heading && !searchParams.toString() ? heading : <>{type !== 'all'
-                  ? (type.toLowerCase() === 'house' ? 'Property' : typeLabel(type.charAt(0).toUpperCase() + type.slice(1)))
+                  ? (type.toLowerCase() === 'house' ? 'Houses' : typeLabel(type.charAt(0).toUpperCase() + type.slice(1)))
                   : 'Properties'}
                 {' for Rent '}
                 in {matchedCity || 'Pakistan'}</>}

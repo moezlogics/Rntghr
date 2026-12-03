@@ -149,8 +149,8 @@ export default function SearchBar() {
     const citySlug = cityToSlug(suggestion.city);
     const typeSlug = typeToSlug(suggestion.type);
 
-    // Navigate to clean URL: /properties/rent/[city]/[type]
-    router.push(`/properties/${purpose}/${citySlug}/${typeSlug}`);
+    // The city page, filtered by type (types are filters, not pages of their own).
+    router.push(`/properties/${purpose}/${citySlug}${typeSlug ? `?type=${typeSlug}` : ''}`);
 
     setQuery('');
     setShowSuggestions(false);

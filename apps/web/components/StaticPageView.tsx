@@ -17,10 +17,10 @@ const SITE = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_BASE_U
 
 const LINKS = [
   { href: '/properties/rent', label: 'All rentals' },
-  { href: '/properties/rent/house', label: 'Houses for rent' },
-  { href: '/properties/rent/upper-portion', label: 'Portions for rent' },
-  { href: '/properties/rent/flat', label: 'Flats for rent' },
-  { href: '/properties/rent/room', label: 'Rooms & hostels' },
+  { href: '/properties/rent?type=house', label: 'Houses for rent' },
+  { href: '/properties/rent?type=upper-portion', label: 'Portions for rent' },
+  { href: '/properties/rent?type=flat', label: 'Flats for rent' },
+  { href: '/properties/rent?type=room', label: 'Rooms & hostels' },
   { href: '/safety-tips', label: 'Renting safely' },
   { href: '/packages', label: 'Plans for landlords and dealers' },
 ];

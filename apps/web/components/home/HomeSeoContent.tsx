@@ -67,12 +67,12 @@ export default function HomeSeoContent({ cities }: { cities: { _id?: string; nam
           <div>
             <h3 className="text-[17px] font-semibold text-slate-900">Every kind of rental</h3>
             <p className="mt-1.5">
-              <Link href="/properties/rent/house" className={link}>Houses</Link>,{' '}
-              <Link href="/properties/rent/upper-portion" className={link}>upper portions</Link>,{' '}
-              <Link href="/properties/rent/lower-portion" className={link}>lower portions</Link>,{' '}
-              <Link href="/properties/rent/flat" className={link}>flats</Link>,{' '}
-              <Link href="/properties/rent/room" className={link}>rooms</Link> and{' '}
-              <Link href="/properties/rent/shop" className={link}>shops</Link> — landlords and dealers can{' '}
+              <Link href="/properties/rent?type=house" className={link}>Houses</Link>,{' '}
+              <Link href="/properties/rent?type=upper-portion" className={link}>upper portions</Link>,{' '}
+              <Link href="/properties/rent?type=lower-portion" className={link}>lower portions</Link>,{' '}
+              <Link href="/properties/rent?type=flat" className={link}>flats</Link>,{' '}
+              <Link href="/properties/rent?type=room" className={link}>rooms</Link> and{' '}
+              <Link href="/properties/rent?type=shop" className={link}>shops</Link> — landlords and dealers can{' '}
               <Link href="/packages" className={link}>list for free</Link>.
             </p>
           </div>

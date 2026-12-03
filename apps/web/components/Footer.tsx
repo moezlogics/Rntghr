@@ -29,15 +29,15 @@ const CITIES = ['Lahore', 'Islamabad', 'Karachi', 'Rawalpindi', 'Multan', 'Faisa
 
 /** Every rental type's page. */
 const TYPES = [
-  { name: 'Houses for Rent', href: '/properties/rent/house' },
-  { name: 'Upper Portions for Rent', href: '/properties/rent/upper-portion' },
-  { name: 'Lower Portions for Rent', href: '/properties/rent/lower-portion' },
-  { name: 'Flats for Rent', href: '/properties/rent/flat' },
-  { name: 'Rooms for Rent', href: '/properties/rent/room' },
-  { name: 'Hostels', href: '/properties/rent/hostel' },
-  { name: 'Shops for Rent', href: '/properties/rent/shop' },
-  { name: 'Offices for Rent', href: '/properties/rent/office' },
-  { name: 'Warehouses for Rent', href: '/properties/rent/warehouse' },
+  { name: 'Houses for Rent', href: '/properties/rent?type=house' },
+  { name: 'Upper Portions for Rent', href: '/properties/rent?type=upper-portion' },
+  { name: 'Lower Portions for Rent', href: '/properties/rent?type=lower-portion' },
+  { name: 'Flats for Rent', href: '/properties/rent?type=flat' },
+  { name: 'Rooms for Rent', href: '/properties/rent?type=room' },
+  { name: 'Hostels', href: '/properties/rent?type=hostel' },
+  { name: 'Shops for Rent', href: '/properties/rent?type=shop' },
+  { name: 'Offices for Rent', href: '/properties/rent?type=office' },
+  { name: 'Warehouses for Rent', href: '/properties/rent?type=warehouse' },
 ];
 
 

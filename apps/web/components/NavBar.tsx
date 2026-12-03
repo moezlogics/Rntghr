@@ -47,15 +47,15 @@ const NAV_LINKS = [
 
 /** Every rental type has its own page — the header's "Browse" menu. */
 const TYPE_LINKS = [
-  { name: 'Houses for rent', path: '/properties/rent/house' },
-  { name: 'Upper portions', path: '/properties/rent/upper-portion' },
-  { name: 'Lower portions', path: '/properties/rent/lower-portion' },
-  { name: 'Flats & apartments', path: '/properties/rent/flat' },
-  { name: 'Rooms', path: '/properties/rent/room' },
-  { name: 'Hostels', path: '/properties/rent/hostel' },
-  { name: 'Shops', path: '/properties/rent/shop' },
-  { name: 'Offices', path: '/properties/rent/office' },
-  { name: 'Warehouses', path: '/properties/rent/warehouse' },
+  { name: 'Houses for rent', path: '/properties/rent?type=house' },
+  { name: 'Upper portions', path: '/properties/rent?type=upper-portion' },
+  { name: 'Lower portions', path: '/properties/rent?type=lower-portion' },
+  { name: 'Flats & apartments', path: '/properties/rent?type=flat' },
+  { name: 'Rooms', path: '/properties/rent?type=room' },
+  { name: 'Hostels', path: '/properties/rent?type=hostel' },
+  { name: 'Shops', path: '/properties/rent?type=shop' },
+  { name: 'Offices', path: '/properties/rent?type=office' },
+  { name: 'Warehouses', path: '/properties/rent?type=warehouse' },
 ];
 
 const MORE_LINKS = [

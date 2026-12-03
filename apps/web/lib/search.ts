@@ -84,18 +84,18 @@ function sizePath(s: SearchState): string {
   return Number.isInteger(s.marlaMin) ? `/${s.marlaMin}marla` : '';
 }
 
-/** The results page for a search. */
+/** The results page for a search. The type is a filter (?type=), not a page of its own. */
 export function searchUrl(s: SearchState): string {
-  const type = s.type && s.type !== 'all' ? `/${s.type}` : '';
   const size = sizePath(s);
   let path = '/properties/rent';
   if (s.citySlug) {
     path += `/${s.citySlug}`;
     if (s.areaSlug) path += `/${s.areaSlug}`;
   }
-  path += type + size;
+  path += size;
 
   const q = new URLSearchParams();
+  if (s.type && s.type !== 'all') q.set('type', s.type);
   if (s.priceMin) q.set('priceMin', String(s.priceMin));
   if (s.priceMax) q.set('priceMax', String(s.priceMax));
   if (!size) {

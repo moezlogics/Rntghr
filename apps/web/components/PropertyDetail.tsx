@@ -409,7 +409,7 @@ const PropertyDetail = ({ slug, initialProperty }: { slug?: string; initialPrope
       ? [{ href: `/properties/${purposeSlug}/${citySlug}/${property.areaSlug}`, label: `${purposeLabel} in ${areaLabel}` }]
       : []),
     ...(citySlug && typeSlug
-      ? [{ href: `/properties/${purposeSlug}/${citySlug}/${typeSlug}`, label: `${typePlural} ${purposeLabel.toLowerCase()} in ${cityLabel}` }]
+      ? [{ href: `/properties/${purposeSlug}/${citySlug}?type=${typeSlug.replace(/\s+/g, '-')}`, label: `${typePlural} ${purposeLabel.toLowerCase()} in ${cityLabel}` }]
       : []),
     ...(citySlug ? [{ href: `/properties/${purposeSlug}/${citySlug}`, label: `All properties ${purposeLabel.toLowerCase()} in ${cityLabel}` }] : []),
   ];

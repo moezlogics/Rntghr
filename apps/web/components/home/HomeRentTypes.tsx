@@ -35,7 +35,7 @@ export default function HomeRentTypes() {
           {TYPES.map(({ slug, label, icon: Icon, badge: Badge }) => (
             <li key={slug} className="shrink-0">
               <Link
-                href={`/properties/rent/${slug}`}
+                href={`/properties/rent?type=${slug}`}
                 className="group flex w-[70px] flex-col items-center gap-1.5 rounded-2xl px-0.5 py-2 text-center transition-colors focus-visible:outline-2 focus-visible:outline-primary sm:w-full sm:hover:bg-white"
               >
                 <span className="relative grid h-12 w-12 place-items-center rounded-full bg-white text-primary shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80 transition-colors group-hover:bg-primary group-hover:text-white group-hover:ring-primary sm:h-14 sm:w-14">

@@ -2,7 +2,7 @@
 import { CityAgenciesBox, CityExtras } from '@/components/archive/ArchiveBoxes';
 import CityRentFaq, { cityRentFaq } from '@/components/archive/CityRentFaq';
 import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { serverApi, fetchInitialListings, isNotFoundError, getArchiveStats, type ArchiveStats } from '@/lib/server-api';
 import { toTitleCase } from '@/lib/utils';
@@ -265,6 +265,8 @@ function mainPath(segments: string[], r: Awaited<ReturnType<typeof resolve>>) {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { segments = [] } = await params;
+  // Redirected by the page itself; nothing to describe.
+  if (typeRedirect(segments)) return { robots: NOINDEX };
   const r = await resolve(segments);
   const { cityData, areaData, propertyType, marla } = r;
   const stats = await getArchiveStats({
@@ -311,8 +313,26 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return page(own());
 }
 
+/**
+ * Property types are filters, not pages: /properties/rent/quetta/lower-portion
+ * (and /properties/rent/house, /lahore/johar-town/house, /lahore/house/5marla)
+ * redirect permanently to the city / area page with ?type=…, so links and
+ * rankings the old addresses earned carry over to the main page.
+ */
+function typeRedirect(segments: string[]): string | null {
+  const size = segments.find(isSizeSegment);
+  const rest = segments.filter((s) => !isSizeSegment(s));
+  const at = rest.findIndex((s, i) => i <= 2 && KNOWN_TYPES.includes(s.toLowerCase()));
+  if (at === -1) return null;
+  const type = rest[at]!.toLowerCase();
+  const main = rest.slice(0, at);
+  return `/properties/rent${main.length ? `/${main.join('/')}` : ''}${size ? `/${size}` : ''}?type=${type}`;
+}
+
 export default async function RentPage({ params }: PageProps) {
   const { segments = [] } = await params;
+  const moved = typeRedirect(segments);
+  if (moved) permanentRedirect(moved);
   const { cityData, citySlug, areaData, areaSlug, propertyType, marla } = await resolve(segments);
   // An area segment that is not an area (unknown, or a hidden empty one) is a real 404, not an empty page.
   if (cityData && areaSlug && !areaData) notFound();
