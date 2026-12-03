@@ -6,6 +6,10 @@ import { Page } from '@rent-ghar/db/schemas/page.schema';
 import { RevalidateService } from '../revalidate/revalidate.service';
 import { PLAN_BENEFITS, STATIC_PAGES } from './setup-content';
 import { cityRentHtml } from './city-content';
+import { RedisCacheService } from '../redis-cache/redis-cache.service';
+
+/** Numbers the import scripts wrote as placeholders (scripts/scrape-and-seed.js). */
+const PLACEHOLDER_PHONES = new Set(['03030119992']);
 
 /*
  * One-time data changes that ship with a release and run by themselves after
@@ -35,6 +39,7 @@ export class SetupService implements OnApplicationBootstrap {
     @InjectModel(Package.name) private readonly packages: Model<Package>,
     @InjectModel(Page.name) private readonly pages: Model<Page>,
     private readonly revalidate: RevalidateService,
+    private readonly cache: RedisCacheService,
   ) {}
 
   onApplicationBootstrap() {
@@ -82,6 +87,55 @@ export class SetupService implements OnApplicationBootstrap {
     await this.job('seo-titles-v1', () => this.brandFreeTitles());
     await this.job('city-content-v1', () => this.cityContent());
     await this.job('seo-meta-v2', () => this.clearGeneratedMeta());
+    await this.job('admin-listings-v1', () => this.adminListings());
+  }
+
+  /**
+   * admin-listings-v1 — the imported listings (and any the admins posted)
+   * belong to the site's admin account — the oldest ADMIN, the same one the
+   * Listing API posts as — and show that account's phone and WhatsApp
+   * instead of the placeholder the import script wrote. Listings that users
+   * posted themselves keep their owner and number.
+   *
+   * The number is the admin's profile phone (Dashboard → Profile); while that
+   * is still the import script's placeholder, Settings → General's contact
+   * phone. With neither, the job fails and runs again at the next restart.
+   * After this, changing the admin's phone updates these listings too
+   * (UserService.update).
+   */
+  private async adminListings() {
+    const users = this.connection.collection('users');
+    const admins = await users.find({ role: 'ADMIN' }).sort({ createdAt: 1, _id: 1 }).toArray();
+    if (!admins.length) throw new Error('No ADMIN account yet');
+    const owner: any = admins[0];
+    const settings: any = await this.connection.collection('site_settings').findOne({});
+    const real = (v: unknown) => {
+      const s = typeof v === 'string' ? v.trim() : '';
+      return s && !PLACEHOLDER_PHONES.has(s.replace(/[^\d]/g, '').replace(/^92/, '0')) ? s : '';
+    };
+    const phone = real(owner.phone) || real(settings?.contactPhone);
+    if (!phone) {
+      throw new Error('The admin account has no real phone number: add it in Dashboard → Profile (or Settings → General), then restart the API');
+    }
+    const whatsapp = real(owner.whatsappNumber) || (real(owner.phone) ? phone : real(settings?.contactWhatsapp)) || phone;
+    const adminIds = admins.flatMap((a: any) => [a._id, String(a._id)]);
+    const result = await this.connection.collection('properties').updateMany(
+      {
+        $or: [
+          { owner: { $in: adminIds } },
+          { owner: { $exists: false } },
+          { owner: null },
+          // Imported from another portal or posted through the Listing API.
+          { source: { $exists: true, $nin: [null, ''] } },
+        ],
+      },
+      { $set: { owner: owner._id, contactNumber: phone, whatsappNumber: whatsapp } },
+    );
+    // Keep the admin's own profile in step, so later changes there carry over.
+    if (!real(owner.phone)) await users.updateOne({ _id: owner._id }, { $set: { phone } });
+    await this.cache.invalidateTags(['properties']).catch(() => undefined);
+    void this.revalidate.revalidate({ tags: ['properties'], paths: ['/', '/properties/rent'] });
+    return { owner: owner.email, phone, whatsapp, matched: result.matchedCount, updated: result.modifiedCount };
   }
 
   /**

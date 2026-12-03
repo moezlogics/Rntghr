@@ -282,7 +282,7 @@ export class UserService {
   }
 
   async update(id: string, updateData: Partial<User>) {
-    const before: any = await this.userModel.findById(id).select('name companyName').lean();
+    const before: any = await this.userModel.findById(id).select('name companyName role phone whatsappNumber').lean();
     const user = await this.userModel
       .findByIdAndUpdate(id, { $set: updateData }, { new: true })
       .select('-password -refreshToken');
@@ -291,7 +291,30 @@ export class UserService {
       throw new NotFoundException('User not found');
     }
     void this.refreshProfile(before, user).catch(() => undefined);
+    void this.syncAdminListingContacts(before, user).catch(() => undefined);
     return user;
+  }
+
+  /**
+   * An admin's listings show the admin's own phone and WhatsApp. When the
+   * admin changes them, every listing that showed the old number (or the
+   * import placeholder) gets the new one; a listing given some other number
+   * on purpose keeps it.
+   */
+  private async syncAdminListingContacts(before: any, after: any) {
+    if (!before || before.role !== 'ADMIN') return;
+    const phone = String(after.phone ?? '').trim();
+    const whatsapp = String(after.whatsappNumber ?? '').trim() || phone;
+    const oldPhone = String(before.phone ?? '').trim();
+    const oldWhatsapp = String(before.whatsappNumber ?? '').trim() || oldPhone;
+    if (!phone || (phone === oldPhone && whatsapp === oldWhatsapp)) return;
+    const shown = [...new Set([oldPhone, oldWhatsapp, '03030119992'].filter(Boolean))];
+    const owner = { owner: { $in: [before._id, String(before._id)] } };
+    const props = this.userModel.db.collection('properties');
+    await props.updateMany({ ...owner, contactNumber: { $in: shown } }, { $set: { contactNumber: phone } });
+    await props.updateMany({ ...owner, $or: [{ whatsappNumber: { $in: shown } }, { whatsappNumber: { $in: [null, ''] } }] }, { $set: { whatsappNumber: whatsapp } });
+    await this.cache.invalidateTags(['properties']).catch(() => undefined);
+    void this.revalidate.revalidate({ tags: ['properties'], paths: ['/', '/properties/rent'] });
   }
 
   async remove(id: string) {

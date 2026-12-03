@@ -77,7 +77,19 @@ export function buildCollectionPageSchema(data: {
  * Build a full graph schema for a single property detail page as requested.
  * Contains RealEstateListing, Property (Specific type), Offer, and BreadcrumbList.
  */
+/** "0303 0119992" → "+923030119992" (schema.org wants an international number). */
+const intlPhone = (raw?: string) => {
+  const d = String(raw ?? '').replace(/[^\d+]/g, '');
+  if (!d) return undefined;
+  if (d.startsWith('+')) return d;
+  if (d.startsWith('00')) return `+${d.slice(2)}`;
+  if (d.startsWith('0')) return `+92${d.slice(1)}`;
+  return d.startsWith('92') ? `+${d}` : d;
+};
+
 export function buildListingPageSchema(data: {
+  /** The site's own phone (Settings → General). */
+  sitePhone?: string;
   property: {
     id: string;
     slug?: string;
@@ -192,7 +204,7 @@ export function buildListingPageSchema(data: {
            * into the structured data would hand them to every scraper that
            * reads JSON-LD and make the sign-in pointless.
            */
-          'telephone': '+923030119992'
+          ...(intlPhone(data.sitePhone) ? { telephone: intlPhone(data.sitePhone) } : {}),
         }
       },
       {
@@ -309,7 +321,7 @@ export function buildSearchActionSchema(cityName: string, citySlug: string) {
 }
 
 // Deprecated (Combined into buildListingPageSchema)
-export function buildPropertySchema(property: any) {
-    return buildListingPageSchema({ property });
+export function buildPropertySchema(property: any, sitePhone?: string) {
+    return buildListingPageSchema({ property, sitePhone });
 }
 

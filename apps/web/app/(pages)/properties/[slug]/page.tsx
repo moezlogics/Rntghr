@@ -6,6 +6,8 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { toTitleCase } from '@/lib/utils';
 import { buildPropertySchema, buildBreadcrumbSchema } from '@/lib/schema/listing-schema';
 import { INDEX, ogImage } from '@/lib/seo/robots';
+import { getSiteSettings } from '@/lib/site-settings.server';
+import { resolved } from '@/lib/site-settings';
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://rentghar.pk';
 
@@ -152,7 +154,7 @@ export default async function PropertyDetailPage({ params }: PageProps) {
       longitude: property.longitude,
       createdAt: property.createdAt,
       features: property.features,
-    });
+    }, resolved(await getSiteSettings()).phone);
 
     const crumbs: Array<{ name: string; url: string }> = [
       { name: 'Home', url: BASE_URL },
