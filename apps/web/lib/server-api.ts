@@ -19,6 +19,23 @@ console.log('🚀 Server API Base URL:', BASE_URL);
  * /properties/city-popularity as an id and returns 500. The caller has a
  * fallback, so this returns null instead of logging an error.
  */
+/** An archive page's numbers: how many rentals, the cheapest rent, the busiest areas. */
+export type ArchiveStats = { total: number; minPrice: number; areas: Array<{ name: string; slug: string; count: number }> };
+
+/** Numbers for an archive page's title and description; null when the API does not answer. */
+export async function getArchiveStats(f: { cityId?: string; cityName?: string; areaId?: string; type?: string | null; marla?: number | null }): Promise<ArchiveStats | null> {
+  const p = new URLSearchParams();
+  if (f.cityId) p.set('cityId', f.cityId);
+  if (f.cityName) p.set('city', f.cityName);
+  if (f.areaId) p.set('areaId', f.areaId);
+  if (f.type && f.type !== 'all') p.set('type', f.type);
+  if (f.marla) {
+    p.set('marlaMin', String(f.marla));
+    p.set('marlaMax', String(f.marla));
+  }
+  return optionalGet<ArchiveStats>(`/properties/archive-stats?${p.toString()}`, 300, ['properties']);
+}
+
 async function optionalGet<T>(path: string, revalidate: number, tags: string[]): Promise<T | null> {
   try {
     const response = await fetch(`${BASE_URL}${path}`, {

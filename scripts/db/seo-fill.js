@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /*
- * Rent Ghar — fills the SEO text for every rental archive page in the database:
+ * Rent Ghar — fills the intro text for every rental archive page in the database:
  *
- *   /properties/rent/<city>                  city title, description, intro   (city.rent*)
- *   /properties/rent/<city>/<type>           "Houses for Rent in Faisalabad"  (city.typeContents)
- *   /properties/rent/<city>/<area>           "… for Rent in DHA Phase 5, Lahore" (area.rent*)
+ *   /properties/rent/<city>                  intro text                       (city.rentContent)
+ *   /properties/rent/<city>/<type>           intro per type                   (city.typeContents)
+ *   /properties/rent/<city>/<area>           intro per area                   (area.rentContent)
  *
  *   node scripts/db/seo-fill.js              fill only what is empty (safe, run any time)
  *   node scripts/db/seo-fill.js --dry-run    show what would change, change nothing
@@ -15,8 +15,9 @@
  * - Without --overwrite it never touches a field that already has text, so
  *   anything typed in the dashboard (Cities / Areas → SEO) is kept.
  * - Run it again after adding cities or areas: only the new ones are filled.
- * - The website also builds these titles itself when a field is empty; the
- *   database copy is what you see and edit in the dashboard.
+ * - Meta titles and descriptions are not written: the website builds them live
+ *   (keyword first, listing count, cheapest rent, busiest areas). A title typed
+ *   in the dashboard (Cities / Areas → SEO) still wins.
  * After running it on the live site:  pm2 restart rentghar-api rentghar-web
  */
 const fs = require('fs');
@@ -129,8 +130,6 @@ function cityText(city, areas) {
   const c = title(city.name);
   const where = areas.length ? ` in areas such as ${listOf(areas.slice(0, 5))}` : '';
   return {
-    rentMetaTitle: `Houses, Portions, Flats & Rooms for Rent in ${c}`,
-    rentMetaDescription: clip(`Houses, upper and lower portions, flats, rooms, shops and offices for rent in ${c}. Compare monthly rents by area and size and contact owners directly on ${BRAND}.`),
     rentContent:
       `<p>Looking for a place to rent in ${c}? ${BRAND} lists houses, upper and lower portions, flats, rooms, hostels, shops and offices for rent across the city${where}.</p>` +
       `<p>Every listing shows the monthly rent, size and photos. Filter by area, property type, size and budget, then call or WhatsApp the owner or dealer straight from the listing — no sign-up needed.</p>`,
@@ -142,8 +141,6 @@ function cityTypeText(city, slug, areas) {
   const c = title(city.name);
   const where = areas.length ? ` Popular areas for ${t.plural.toLowerCase()} include ${listOf(areas.slice(0, 5))}.` : '';
   return {
-    metaTitle: `${t.plural} for Rent in ${c}`,
-    metaDescription: clip(`${t.plural} for rent in ${c}: compare monthly rents by area and size, see real photos and call or WhatsApp owners and dealers directly on ${BRAND}.`),
     content:
       `<p>Find ${t.plural.toLowerCase()} for rent in ${c} on ${BRAND} — ${t.what}. They suit ${t.who}.${where}</p>` +
       `<p>Each listing shows the monthly rent up front. Before you visit, check ${t.check}. Contact the owner or dealer directly from the listing and agree the terms in writing before paying any advance.</p>`,
@@ -155,8 +152,6 @@ function areaText(area, city) {
   const c = title(city.name);
   const loc = `${a}, ${c}`;
   return {
-    rentMetaTitle: `Houses, Portions & Flats for Rent in ${loc}`,
-    rentMetaDescription: clip(`Houses, upper and lower portions, flats and rooms for rent in ${loc}. See monthly rents and photos, and contact owners and dealers directly on ${BRAND}.`),
     rentContent:
       `<p>Browse houses, upper and lower portions, flats and rooms for rent in ${loc}. Every listing on ${BRAND} shows the monthly rent, size and real photos.</p>` +
       `<p>Narrow the list by property type, size and budget, then call or WhatsApp the owner or dealer directly. Visit the place and agree the rent, advance and notice period in writing before you pay.</p>`,

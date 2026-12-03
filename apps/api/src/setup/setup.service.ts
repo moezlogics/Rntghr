@@ -81,6 +81,49 @@ export class SetupService implements OnApplicationBootstrap {
     await this.job('static-pages-v2', () => this.staticPagesV2());
     await this.job('seo-titles-v1', () => this.brandFreeTitles());
     await this.job('city-content-v1', () => this.cityContent());
+    await this.job('seo-meta-v2', () => this.clearGeneratedMeta());
+  }
+
+  /**
+   * seo-meta-v2 — the meta titles and descriptions the first generator saved
+   * on every city and area ("Houses for Rent in Lahore", "… directly on Rent
+   * Ghar.") are removed, so each archive page uses its live, keyword-led
+   * title and description (count, cheapest rent, busiest areas). Anything an
+   * admin wrote in their own words stays.
+   */
+  private async clearGeneratedMeta() {
+    const GENERIC_TITLE = /^(Houses, Portions, Flats & (Shops|Rooms)|Houses, Portions & Flats|Houses|Upper Portions|Lower Portions|Flats|Apartments|Rooms|Hostels|Shops|Offices|Warehouses|Commercial Spaces) for Rent in [^|:–—]+?(\s*[|–—-]\s*Rent\s?Ghar)?$/i;
+    const GENERIC_DESCRIPTION = /(directly on Rent Ghar|on Rent Gh?a?r?…$|Direct contact with owners and property dealers on Rent Ghar|compare monthly rents by area and size, see real photos|^Houses, upper and lower portions, flats(,| and) rooms)/i;
+    const generic = (k: string, v: unknown) =>
+      typeof v === 'string' && v.trim() !== '' && (/Title$/.test(k) ? GENERIC_TITLE.test(v.trim()) : GENERIC_DESCRIPTION.test(v.trim()));
+    const counts: Record<string, number> = {};
+    for (const name of ['cities', 'areas']) {
+      const col = this.connection.collection(name);
+      let n = 0;
+      const cursor = col.find({}, { projection: { metaTitle: 1, metaDescription: 1, rentMetaTitle: 1, rentMetaDescription: 1, typeContents: 1, sizeContents: 1 } });
+      for await (const doc of cursor as any) {
+        const set: Record<string, unknown> = {};
+        for (const k of ['metaTitle', 'metaDescription', 'rentMetaTitle', 'rentMetaDescription']) if (generic(k, doc[k])) set[k] = '';
+        for (const list of ['typeContents', 'sizeContents']) {
+          if (!Array.isArray(doc[list])) continue;
+          const next = doc[list].map((e: any) => {
+            if (!e) return e;
+            const c = { ...e };
+            if (generic('metaTitle', c.metaTitle)) c.metaTitle = '';
+            if (generic('metaDescription', c.metaDescription)) c.metaDescription = '';
+            return c;
+          });
+          if (JSON.stringify(next) !== JSON.stringify(doc[list])) set[list] = next;
+        }
+        if (Object.keys(set).length) {
+          await col.updateOne({ _id: doc._id }, { $set: set });
+          n++;
+        }
+      }
+      counts[name] = n;
+    }
+    void this.revalidate.revalidate({ tags: ['cities', 'areas', 'properties'], paths: ['/properties/rent'] });
+    return counts;
   }
 
   /**

@@ -622,6 +622,46 @@ export class PropertyService {
       }
 
       /**
+       * Numbers for an archive page's title and description: how many rentals
+       * the list holds, the cheapest monthly rent (rents under Rs 1,000 are
+       * typing slips and ignored) and the areas with the most listings. Same
+       * filters as the list itself, cached with it.
+       */
+      async archiveStats(filters: { cityId?: string; cityName?: string; areaId?: string; type?: string; marlaMin?: number; marlaMax?: number }) {
+        const cacheKey = this.cache.buildKey('properties:archive-stats', [filters || {}]);
+        return this.cache.wrap(cacheKey, async () => {
+          const r: any = await this.findAllApprovedImpl({ ...filters, stats: true });
+          // The list's own "nothing matches" answers come back in list shape.
+          return Array.isArray(r?.properties) ? { total: 0, minPrice: 0, areas: [] } : r;
+        }, { ttl: 600, tags: [TAG_PROPERTIES] });
+      }
+
+      private async archiveStatsFor(query: any): Promise<{ total: number; minPrice: number; areas: Array<{ name: string; slug: string; count: number }> }> {
+        const [total, cheapest, byArea] = await Promise.all([
+          this.propertyModel.countDocuments(query),
+          this.propertyModel.collection
+            .find({ $and: [query, { price: { $gte: 1000 } }] }, { projection: { price: 1 } })
+            .sort({ price: 1 })
+            .limit(1)
+            .toArray(),
+          this.propertyModel.collection
+            .aggregate([{ $match: query }, { $group: { _id: '$area', n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 8 }])
+            .toArray(),
+        ]);
+        const ids = byArea.map((a: any) => String(a._id ?? '')).filter((id) => Types.ObjectId.isValid(id));
+        const rows = ids.length
+          ? await this.areaModel.collection.find({ _id: { $in: ids.map((id) => new Types.ObjectId(id)) } }, { projection: { name: 1, areaSlug: 1 } }).toArray()
+          : [];
+        const byId = new Map(rows.map((a: any) => [String(a._id), a]));
+        const areas = byArea
+          .map((a: any) => ({ doc: byId.get(String(a._id ?? '')), count: a.n }))
+          .filter((a: any) => a.doc?.name)
+          .slice(0, 5)
+          .map((a: any) => ({ name: String(a.doc.name), slug: String(a.doc.areaSlug ?? ''), count: a.count }));
+        return { total, minPrice: Number((cheapest[0] as any)?.price) || 0, areas };
+      }
+
+      /**
        * Marks each listing whose owner holds a plan with the verified badge
        * (or is an agent of such an agency). Added after the cache, so the badge
        * appears and disappears with the plan, not with the list's cache.
@@ -874,6 +914,9 @@ export class PropertyService {
           // Merged into $and so it cannot collide with the $or that the
           // search, area and city filters above may already have taken.
           query.$and = [...(query.$and ?? []), stillListed];
+
+          // Archive page SEO: the size of the list, its cheapest rent and busiest areas, not the rows.
+          if (filters?.stats) return await this.archiveStatsFor(query);
 
           const page = Math.max(1, Number(filters?.page) || 1);
           // Capped: a list never needs more than a screenful or two, and an

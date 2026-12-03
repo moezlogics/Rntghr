@@ -4,11 +4,11 @@ import CityRentFaq, { cityRentFaq } from '@/components/archive/CityRentFaq';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
-import { serverApi, fetchInitialListings, isNotFoundError } from '@/lib/server-api';
+import { serverApi, fetchInitialListings, isNotFoundError, getArchiveStats, type ArchiveStats } from '@/lib/server-api';
 import { toTitleCase } from '@/lib/utils';
 import { KNOWN_TYPES, typeTitle } from '@/lib/search';
 import { buildCollectionPageSchema } from '@/lib/schema/listing-schema';
-import { INDEX, ogImage } from '@/lib/seo/robots';
+import { INDEX, NOINDEX, ogImage } from '@/lib/seo/robots';
 import { stripBrand } from '@/lib/seo/page-seo';
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://rentghar.pk';
@@ -150,7 +150,7 @@ function archiveWords(r: Awaited<ReturnType<typeof resolve>>) {
   return { h1, title: h1, description: description.length > 160 ? `${description.slice(0, 157).replace(/\s+\S*$/, '')}…` : description, cityName, areaName };
 }
 
-function meta(rawTitle: string, rawDescription: string | undefined, canonical: string, image?: string): Metadata {
+function meta(rawTitle: string, rawDescription: string | undefined, canonical: string, image?: string, noindex = false): Metadata {
   // Saved descriptions can run long; search results show about 160 characters.
   const description = rawDescription && rawDescription.length > 160 ? `${rawDescription.slice(0, 157).replace(/[\s,;:—-]+\S*$/, '')}…` : rawDescription;
   // Titles saved in the dashboard may still end in "| Rent Ghar": the site name never goes in a title.
@@ -162,49 +162,153 @@ function meta(rawTitle: string, rawDescription: string | undefined, canonical: s
     alternates: { canonical },
     openGraph: { title, description, url: canonical, type: 'website', siteName: 'Rent Ghar', locale: 'en_PK', images: [picture] },
     twitter: { card: 'summary_large_image', title, description, images: [picture] },
-    robots: INDEX,
+    robots: noindex ? NOINDEX : INDEX,
   };
+}
+
+/** Singular search keyword per type: people search "upper portion for rent in johar town". */
+const KEYWORD: Record<string, string> = {
+  house: 'House', 'upper-portion': 'Upper Portion', 'lower-portion': 'Lower Portion', flat: 'Flat', apartment: 'Apartment',
+  room: 'Room', hostel: 'Hostel', shop: 'Shop', office: 'Office', warehouse: 'Warehouse', commercial: 'Commercial Space',
+};
+/** Short plural for counts in a title: "120 Portions", "45 Flats". */
+const COUNT_WORD: Record<string, string> = {
+  house: 'Houses', 'upper-portion': 'Portions', 'lower-portion': 'Portions', flat: 'Flats', apartment: 'Apartments',
+  room: 'Rooms', hostel: 'Hostels', shop: 'Shops', office: 'Offices', warehouse: 'Warehouses', commercial: 'Spaces',
+};
+
+/** Rs 45,000 · Rs 1.2 Lakh — the way rents are said here. */
+const rentLabel = (n: number) =>
+  n >= 100000 ? `Rs ${(n / 100000).toFixed(n % 100000 === 0 ? 0 : 1).replace(/\.0$/, '')} Lakh` : `Rs ${n.toLocaleString('en-PK')}`;
+const fit = (options: Array<string | false | undefined | null>, max: number) =>
+  (options.filter(Boolean) as string[]).find((o) => o.length <= max) ?? (options.filter(Boolean) as string[]).pop()!.slice(0, max);
+const listAnd = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} & ${xs[xs.length - 1]}`);
+
+/*
+ * Titles and descriptions the first generator saved on every city and area
+ * ("Houses for Rent in Lahore", "… directly on Rent Ghar."). They are not the
+ * admin's own words, so the live, keyword-led ones below replace them.
+ */
+const GENERIC_TITLE = /^(Houses, Portions, Flats & (Shops|Rooms)|Houses, Portions & Flats|Houses|Upper Portions|Lower Portions|Flats|Apartments|Rooms|Hostels|Shops|Offices|Warehouses|Commercial Spaces) for Rent in [^|:–—]+$/i;
+const GENERIC_DESCRIPTION = /(directly on Rent Ghar|on Rent Gh?a?r?…$|Direct contact with owners and property dealers on Rent Ghar|compare monthly rents by area and size, see real photos|^Houses, upper and lower portions, flats(,| and) rooms)/i;
+const own = (title?: string, description?: string) => ({
+  title: title?.trim() && !GENERIC_TITLE.test(stripBrand(title.trim())) ? title.trim() : '',
+  description: description?.trim() && !GENERIC_DESCRIPTION.test(description.trim()) ? description.trim() : '',
+});
+
+/**
+ * Keyword-led title and description for an archive page, from what it is and
+ * what it holds right now:
+ *   House for Rent in Lahore – 1,240 Houses, Portions & Flats
+ *   Upper Portion for Rent in Johar Town Lahore – 32 Portions from Rs 35,000
+ *   5 Marla House for Rent in Lahore from Rs 40,000/Month
+ * Titles stay within 60 characters and never carry the site name;
+ * descriptions within 158, naming the busiest areas on city pages.
+ */
+function seoWords(r: Awaited<ReturnType<typeof resolve>>, stats: ArchiveStats | null) {
+  const city = r.cityData ? toTitleCase(r.cityData.name) : r.citySlug ? toTitleCase(r.citySlug) : '';
+  const area = r.areaData ? toTitleCase(r.areaData.name) : '';
+  const titleLoc = area ? (city && !area.toLowerCase().includes(city.toLowerCase()) ? `${area} ${city}` : area) : city || 'Pakistan';
+  const textLoc = area ? (city && !area.toLowerCase().includes(city.toLowerCase()) ? `${area}, ${city}` : area) : city || 'Pakistan';
+  const type = r.propertyType?.toLowerCase() || '';
+  const size = r.marla ? `${sizeLabel(r.marla)} ` : '';
+  const kw = `${size}${KEYWORD[type] ?? 'House'} for Rent in ${titleLoc}`;
+  const n = stats?.total ?? 0;
+  const count = n.toLocaleString('en-PK');
+  const min = stats?.minPrice && stats.minPrice >= 1000 ? rentLabel(stats.minPrice) : '';
+  const many = (w: string) => (n === 1 ? w.replace(/s$/, '').replace(/Portions/, 'Portion') : w);
+
+  const title = type
+    ? fit([
+        n > 0 && min && `${kw} – ${count} ${many(COUNT_WORD[type] ?? 'Listings')} from ${min}`,
+        min && `${kw} from ${min}/Month`,
+        min && `${kw} from ${min}`,
+        n > 0 && `${kw} – ${count} ${many(COUNT_WORD[type] ?? 'Listings')}`,
+        `${kw} – Monthly Rent & Photos`,
+        kw,
+      ], 60)
+    : fit([
+        n > 0 && !area && !size && `${kw} – ${count} ${many('Houses')}, Portions & Flats`,
+        n > 0 && `${kw} – ${count} ${many('Houses')} & Portions`,
+        n > 0 && min && `${kw} – ${count} ${many('Rentals')} from ${min}`,
+        n > 0 && `${kw} – ${count} ${many('Rentals')}`,
+        `${kw} – Portions, Flats & Rooms`,
+        kw,
+      ], 60);
+
+  const plural = type ? (PLURAL[type] ?? `${typeTitle(type)}s`).toLowerCase() : 'houses, portions, flats and rooms';
+  const single = type ? (KEYWORD[type] ?? 'property').toLowerCase() : 'rental';
+  const sized = size ? `${size.trim().toLowerCase()} ` : '';
+  // "40 houses", "1 house", "11 listings of 5 marla houses".
+  const what = n === 1 ? `1 ${sized}${single}` : sized ? `${count} ${sized}${type ? plural : 'houses and portions'}` : `${count} ${plural}`;
+  const from = min ? ` from ${min} a month` : '';
+  const top = !area ? (stats?.areas ?? []).map((a) => toTitleCase(a.name)).slice(0, 3) : [];
+  const areas = top.length >= 2 ? `Top areas: ${listAnd(top)}. ` : '';
+  // Size pages lead with the size: "5 marla houses for rent in Lahore: 11 listings from Rs 80,000 a month."
+  const lead = sized && n > 1
+    ? `${sized}${type ? plural : 'houses and portions'} for rent in ${textLoc}: ${count} listings${from}.`
+    : `${what} for rent in ${textLoc}${from}.`;
+  const description = n > 0
+    ? fit([
+        `Find ${lead} ${areas}See real photos and call owners or dealers directly — no fee.`,
+        `Find ${lead} ${areas}See photos and call owners directly.`,
+        `${lead} ${areas}Call owners directly.`,
+        `Find ${lead} See real photos and call owners or dealers directly — no fee.`,
+        `${lead} See photos and call owners directly.`,
+      ], 158)
+    : fit([
+        `Looking for a ${sized}${single === 'rental' ? 'house' : single} to rent in ${textLoc}? Browse ${sized}${plural} with monthly rent, size and real photos, and call owners or dealers directly.`,
+        `${sized}${plural} for rent in ${textLoc}: monthly rent, size and photos — call owners or dealers directly.`,
+      ], 158);
+  return { title, description: description.charAt(0).toUpperCase() + description.slice(1) };
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { segments = [] } = await params;
   const r = await resolve(segments);
   const { cityData, areaData, propertyType, marla } = r;
-  const w = archiveWords(r);
+  const stats = await getArchiveStats({
+    cityId: cityData?._id,
+    cityName: r.citySlug || undefined,
+    areaId: areaData?._id,
+    type: propertyType,
+    marla,
+  });
+  const auto = seoWords(r, stats);
   const image = cityData?.thumbnail || cityData?.image || undefined;
+  // An empty list is thin content: out of the index until it has rentals. Unknown (API down) stays indexed.
+  const empty = stats !== null && stats.total === 0 && segments.length > 0;
+  const page = (o: { title: string; description: string }, canonical: string) =>
+    meta(o.title || auto.title, o.description || auto.description, canonical, image, empty);
 
   if (areaData) {
     const canonical = `/properties/rent/${canonicalPath(segments, areaData)}`;
-    // Area + size: the size content saved for this area.
     if (marla) {
       const e = findAreaSizeEntry(areaData, marla, ['rent', 'all']);
-      if (e?.metaTitle?.trim()) return meta(e.metaTitle.trim(), e.metaDescription?.trim() || w.description, canonical, image);
+      return page(own(e?.metaTitle, e?.metaDescription), canonical);
     }
-    // The area's own SEO is for the plain area page; area + type / size pages get their own words.
-    if (!propertyType && !marla && areaData.rentMetaTitle?.trim()) {
-      return meta(areaData.rentMetaTitle.trim(), areaData.rentMetaDescription?.trim() || w.description, canonical, image);
-    }
-    return meta(w.title, w.description, canonical, image);
+    // The area's own SEO is for the plain area page; area + type pages get their own words.
+    if (!propertyType) return page(own(areaData.rentMetaTitle, areaData.rentMetaDescription), canonical);
+    return page(own(), canonical);
   }
 
   if (cityData) {
     const canonical = `/properties/rent/${segments.filter(s => !isSizeSegment(s)).join('/')}`;
     if (marla && propertyType) {
       const e = findSizeEntry(cityData, marla, ['rent', 'all']);
-      if (e?.metaTitle?.trim()) return meta(e.metaTitle.trim(), e.metaDescription?.trim() || w.description, canonical, image);
-      return meta(w.title, w.description, canonical, image);
+      return page(own(e?.metaTitle, e?.metaDescription), canonical);
     }
     if (propertyType) {
       const tc = cityData?.typeContents?.find(
         (t: any) => t.propertyType.toLowerCase() === propertyType.toLowerCase() && (t.purpose === 'rent' || t.purpose === 'all'),
       );
-      return meta(tc?.metaTitle?.trim() || w.title, tc?.metaDescription?.trim() || w.description, canonical, image);
+      return page(own(tc?.metaTitle, tc?.metaDescription), canonical);
     }
-    if (marla) return meta(w.title, w.description, canonical, image);
-    return meta(cityData.rentMetaTitle?.trim() || w.title, cityData.rentMetaDescription?.trim() || w.description, canonical, image);
+    if (marla) return page(own(), canonical);
+    return page(own(cityData.rentMetaTitle, cityData.rentMetaDescription), canonical);
   }
 
-  return meta(w.title, w.description, `/properties/rent${segments.length ? `/${segments.join('/')}` : ''}`);
+  return page(own(), `/properties/rent${segments.length ? `/${segments.join('/')}` : ''}`);
 }
 
 export default async function RentPage({ params }: PageProps) {

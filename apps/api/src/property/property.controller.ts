@@ -200,6 +200,27 @@ export class PropertyController {
     }
   }
 
+  /** An archive page's numbers for its title and description: count, cheapest rent, busiest areas. */
+  @Get('archive-stats')
+  @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
+  async archiveStats(
+    @Query('cityId') cityId?: string,
+    @Query('city') city?: string,
+    @Query('areaId') areaId?: string,
+    @Query('type') type?: string,
+    @Query('marlaMin') marlaMin?: string,
+    @Query('marlaMax') marlaMax?: string,
+  ) {
+    const filters: any = {};
+    if (cityId) filters.cityId = cityId;
+    if (city) filters.cityName = city;
+    if (areaId) filters.areaId = areaId;
+    if (type && type !== 'all') filters.type = String(type).replace(/[^a-z-]/gi, '');
+    if (marlaMin) filters.marlaMin = Number(marlaMin);
+    if (marlaMax) filters.marlaMax = Number(marlaMax);
+    return this.propertyService.archiveStats(filters);
+  }
+
   /** All cities with their live listing count, most popular first. */
   @Get('city-popularity')
   @Header('Cache-Control', 'public, max-age=300, s-maxage=600')
