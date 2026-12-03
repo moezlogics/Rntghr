@@ -1,5 +1,6 @@
-// /sitemap-pages.xml — the site's own pages, then each city's archive pages
-// (city, and city + property type) — only those with listings.
+// /sitemap-pages.xml — the site's own pages, then each city's archive page —
+// only those with listings. Property types are filters on those pages (their
+// URLs canonicalise to the city page), so they are not listed.
 
 import { getSitemapData, sitemapXml, xmlResponse, SITE_URL } from '@/lib/sitemap-data';
 import { getDealerCities } from '@/lib/server-api';
@@ -20,12 +21,6 @@ const STATIC_PAGES = [
   { url: '/safety-tips',                           priority: '0.5', changefreq: 'monthly' },
   { url: '/properties/rent',                       priority: '0.9', changefreq: 'daily'   },
   { url: '/packages',                              priority: '0.6', changefreq: 'weekly'  },
-  // Every rental type's nationwide page.
-  ...['house', 'upper-portion', 'lower-portion', 'flat', 'apartment', 'room', 'hostel', 'shop', 'office', 'warehouse', 'commercial'].map((t) => ({
-    url: `/properties/rent/${t}`,
-    priority: '0.8',
-    changefreq: 'daily',
-  })),
 ];
 
 export async function GET() {
@@ -34,11 +29,9 @@ export async function GET() {
   try {
     const data = await getSitemapData();
     for (const a of data.archives) {
-      // /properties/rent/<city> and /properties/rent/<city>/<type>; areas are in sitemap-areas.
-      if (a.depth > 4) continue;
-      const isType = a.depth === 4 && /\/(house|upper-portion|lower-portion|flat|apartment|room|hostel|shop|office|warehouse|commercial)$/.test(a.path);
-      if (a.depth === 4 && !isType) continue;
-      rows.push({ loc: `${SITE_URL}${a.path}`, lastmod: a.lastmod, changefreq: 'daily', priority: a.depth === 3 ? '0.8' : '0.6' });
+      // /properties/rent/<city> only; areas are in sitemap-areas.
+      if (a.depth !== 3) continue;
+      rows.push({ loc: `${SITE_URL}${a.path}`, lastmod: a.lastmod, changefreq: 'daily', priority: '0.8' });
     }
   } catch (err) {
     console.error('[sitemap-pages]', err);

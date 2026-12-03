@@ -44,13 +44,6 @@ const PLURAL: Record<string, string> = {
 };
 const pluralType = (t: string) => PLURAL[t.toLowerCase()] ?? `${typeTitle(t)}s`;
 
-/** Canonical path; a merged duplicate's pages point at the area it was merged into. */
-function canonicalPath(segments: string[], areaData: any) {
-  const rest = segments.filter(s => !isSizeSegment(s));
-  if (areaData?.__mergedFrom && areaData.areaSlug && rest[1]) rest[1] = areaData.areaSlug;
-  return rest.join('/');
-}
-
 async function resolve(segments: string[]) {
   if (!segments.length) {
     return { cityData: null, citySlug: '', areaData: null, areaSlug: null, propertyType: null, marla: null };
@@ -185,16 +178,11 @@ const fit = (options: Array<string | false | undefined | null>, max: number) =>
 const listAnd = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} & ${xs[xs.length - 1]}`);
 
 /*
- * Titles and descriptions the first generator saved on every city and area
- * ("Houses for Rent in Lahore", "… directly on Rent Ghar."). They are not the
- * admin's own words, so the live, keyword-led ones below replace them.
+ * Text saved in the dashboard (city, area, type and size SEO) always wins,
+ * exactly as typed — a build or a restart never replaces it. The generator's
+ * old placeholders were cleared once by the setup job seo-meta-v2.
  */
-const GENERIC_TITLE = /^(Houses, Portions, Flats & (Shops|Rooms)|Houses, Portions & Flats|Houses|Upper Portions|Lower Portions|Flats|Apartments|Rooms|Hostels|Shops|Offices|Warehouses|Commercial Spaces) for Rent in [^|:–—]+$/i;
-const GENERIC_DESCRIPTION = /(directly on Rent Ghar|on Rent Gh?a?r?…$|Direct contact with owners and property dealers on Rent Ghar|compare monthly rents by area and size, see real photos|^Houses, upper and lower portions, flats(,| and) rooms)/i;
-const own = (title?: string, description?: string) => ({
-  title: title?.trim() && !GENERIC_TITLE.test(stripBrand(title.trim())) ? title.trim() : '',
-  description: description?.trim() && !GENERIC_DESCRIPTION.test(description.trim()) ? description.trim() : '',
-});
+const own = (title?: string, description?: string) => ({ title: title?.trim() || '', description: description?.trim() || '' });
 
 /**
  * Keyword-led title and description for an archive page, from what it is and
@@ -263,6 +251,18 @@ function seoWords(r: Awaited<ReturnType<typeof resolve>>, stats: ArchiveStats | 
   return { title, description: description.charAt(0).toUpperCase() + description.slice(1) };
 }
 
+/**
+ * Property types (and sizes) are filters on the city or area page, not pages
+ * of their own: /properties/rent/quetta/lower-portion keeps working, but its
+ * canonical is /properties/rent/quetta, and only main pages are in the sitemap.
+ */
+function mainPath(segments: string[], r: Awaited<ReturnType<typeof resolve>>) {
+  const rest = segments.filter((s) => !isSizeSegment(s));
+  if (r.areaData && rest[1]) return `/properties/rent/${rest[0]}/${r.areaData.__mergedFrom && r.areaData.areaSlug ? r.areaData.areaSlug : rest[1]}`;
+  if (r.cityData && rest[0]) return `/properties/rent/${rest[0]}`;
+  return '/properties/rent';
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { segments = [] } = await params;
   const r = await resolve(segments);
@@ -274,41 +274,41 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     type: propertyType,
     marla,
   });
-  const auto = seoWords(r, stats);
+  // The page's heading carries every keyword: "Houses, Portions, Flats & Rooms for Rent in Quetta - Starts from Rs 15,000".
+  const h1 = archiveWords(r).h1;
+  const min = stats?.minPrice && stats.minPrice >= 1000 ? stats.minPrice : 0;
+  const auto = { title: min ? `${h1} - Starts from Rs ${min.toLocaleString('en-PK')}` : h1, description: seoWords(r, stats).description };
   const image = cityData?.thumbnail || cityData?.image || undefined;
   // An empty list is thin content: out of the index until it has rentals. Unknown (API down) stays indexed.
   const empty = stats !== null && stats.total === 0 && segments.length > 0;
-  const page = (o: { title: string; description: string }, canonical: string) =>
-    meta(o.title || auto.title, o.description || auto.description, canonical, image, empty);
+  const canonical = mainPath(segments, r);
+  const page = (o: { title: string; description: string }) => meta(o.title || auto.title, o.description || auto.description, canonical, image, empty);
 
   if (areaData) {
-    const canonical = `/properties/rent/${canonicalPath(segments, areaData)}`;
     if (marla) {
       const e = findAreaSizeEntry(areaData, marla, ['rent', 'all']);
-      return page(own(e?.metaTitle, e?.metaDescription), canonical);
+      return page(own(e?.metaTitle, e?.metaDescription));
     }
-    // The area's own SEO is for the plain area page; area + type pages get their own words.
-    if (!propertyType) return page(own(areaData.rentMetaTitle, areaData.rentMetaDescription), canonical);
-    return page(own(), canonical);
+    // The area's own SEO is for the plain area page; its type filters get their own words.
+    return page(propertyType ? own() : own(areaData.rentMetaTitle, areaData.rentMetaDescription));
   }
 
   if (cityData) {
-    const canonical = `/properties/rent/${segments.filter(s => !isSizeSegment(s)).join('/')}`;
     if (marla && propertyType) {
       const e = findSizeEntry(cityData, marla, ['rent', 'all']);
-      return page(own(e?.metaTitle, e?.metaDescription), canonical);
+      return page(own(e?.metaTitle, e?.metaDescription));
     }
     if (propertyType) {
       const tc = cityData?.typeContents?.find(
         (t: any) => t.propertyType.toLowerCase() === propertyType.toLowerCase() && (t.purpose === 'rent' || t.purpose === 'all'),
       );
-      return page(own(tc?.metaTitle, tc?.metaDescription), canonical);
+      return page(own(tc?.metaTitle, tc?.metaDescription));
     }
-    if (marla) return page(own(), canonical);
-    return page(own(cityData.rentMetaTitle, cityData.rentMetaDescription), canonical);
+    if (marla) return page(own());
+    return page(own(cityData.rentMetaTitle, cityData.rentMetaDescription));
   }
 
-  return page(own(), `/properties/rent${segments.length ? `/${segments.join('/')}` : ''}`);
+  return page(own());
 }
 
 export default async function RentPage({ params }: PageProps) {
