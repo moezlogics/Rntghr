@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { dealerHref, waNumber, type DealerCard } from '@/lib/dealers';
 import { cn } from '@/lib/utils';
 import { PhoneGlyph, WhatsAppGlyph } from './DealerCards';
+import { withPageRef } from '@/components/WhatsAppRef';
 
 const known = new Map<string, { phone: string; whatsapp: string }>();
 
@@ -49,7 +50,8 @@ export function DealerContact({ d, small }: { d: DealerCard; small?: boolean }) 
       } else {
         const wa = waNumber(n.whatsapp || n.phone);
         if (!wa) throw new Error('none');
-        const url = `https://wa.me/${wa}`;
+        // Says which page (and site) the enquiry came from.
+        const url = withPageRef(`https://wa.me/${wa}`);
         if (tab) {
           tab.opener = null;
           tab.location.href = url;
